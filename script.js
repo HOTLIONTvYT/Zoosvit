@@ -33902,6 +33902,23 @@ if (productGrid) {
   const emptyMessage = document.getElementById("emptyMessage");
   const resultsLabel = document.getElementById("resultsLabel");
 
+  function applyCatalogUrlFilters() {
+    const params = new URLSearchParams(window.location.search);
+    const pet = params.get("pet");
+    const category = params.get("category");
+    const audience = pet === "dog" ? "dogs" : pet === "cat" ? "cats" : null;
+    const type = category === "medicine" ? "medicine" : null;
+
+    if (audience) {
+      const input = audienceInputs.find((item) => item.value === audience);
+      if (input) input.checked = true;
+    }
+    if (type) {
+      const input = typeInputs.find((item) => item.value === type);
+      if (input) input.checked = true;
+    }
+  }
+
   function openProductEditor(product) {
     const existing = document.getElementById("productEditorModal");
     existing?.remove();
@@ -34112,6 +34129,7 @@ if (productGrid) {
   });
 
   updatePriceOutput();
+  applyCatalogUrlFilters();
   loadProductOverrides().then(() => {
     renderProducts();
     return refreshAuthState();
