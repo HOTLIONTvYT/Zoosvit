@@ -1,6 +1,6 @@
 // Вставте URL і anon/public key проєкту Supabase:
-const SUPABASE_URL = "";
-const SUPABASE_KEY = "";
+const SUPABASE_URL = "https://gcqvtbngolqsmclrscyw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
 
 const menuBtn = document.getElementById("menuBtn");
 const navLinks = document.getElementById("navLinks");
@@ -33889,6 +33889,7 @@ if (productGrid) {
       image.src = product.image;
       image.alt = product.title;
       image.loading = "lazy";
+      image.decoding = "async";
     } else {
       image = document.createElement("div");
       image.className = "product-image-placeholder";
@@ -34030,9 +34031,11 @@ if (productDetail) {
   const productDescription = document.getElementById("productDescription");
   const productType = document.getElementById("productType");
   const productAudience = document.getElementById("productAudience");
+  const productBrand = document.getElementById("productBrand");
   const productBuyButton = document.getElementById("productBuyButton");
   const productStock = document.getElementById("productStock");
   const productImage = document.getElementById("productImage");
+  const productImageFallback = document.getElementById("productImageFallback");
   const characteristicsList = document.getElementById("characteristicsList");
 
   if (!product) {
@@ -34040,9 +34043,44 @@ if (productDetail) {
   } else {
     productTitle.textContent = product.title;
     productPrice.textContent = product.price ? `${product.price} грн` : "Ціна уточнюється";
-    productDescription.textContent = product.description || "";
+    productDescription.replaceChildren();
+    const descriptionLines = (product.description || "").split(/\r?\n/);
+    let benefitsList = null;
+    descriptionLines.forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        benefitsList = null;
+        return;
+      }
+      if (trimmed === "Переваги:") {
+        const heading = document.createElement("h3");
+        heading.className = "product-benefits-title";
+        heading.textContent = trimmed;
+        productDescription.appendChild(heading);
+        benefitsList = document.createElement("ul");
+        benefitsList.className = "product-benefits";
+        productDescription.appendChild(benefitsList);
+        return;
+      }
+      if (trimmed.startsWith("•")) {
+        const item = document.createElement("li");
+        item.textContent = trimmed.replace(/^•\s*/, "");
+        if (!benefitsList) {
+          benefitsList = document.createElement("ul");
+          benefitsList.className = "product-benefits";
+          productDescription.appendChild(benefitsList);
+        }
+        benefitsList.appendChild(item);
+        return;
+      }
+      benefitsList = null;
+      const paragraph = document.createElement("p");
+      paragraph.textContent = trimmed;
+      productDescription.appendChild(paragraph);
+    });
     productType.textContent = typeNames[product.type] || "";
     productAudience.textContent = audienceNames[product.audience] || "";
+    productBrand.textContent = brandNames[product.brand] || "";
     productBuyButton.disabled = false;
     productBuyButton.addEventListener("click", () => addToCart(product));
     productStock.className = `product-stock ${
@@ -34061,11 +34099,11 @@ if (productDetail) {
       productImage.src = product.image;
       productImage.alt = product.title;
       productImage.hidden = false;
+      productImageFallback.hidden = true;
     }
     const characteristics = [
       ["Артикул", product.article],
       ["Штрихкод", product.barcode],
-      ["Назва позиції 1С", product.oneCName],
       ["Склад", product.composition],
       ["Аналітичний склад", product.analyticalComposition],
       ["Спосіб застосування", product.application],
@@ -34087,7 +34125,9 @@ if (productDetail) {
       const term = document.createElement("dt");
       term.textContent = label;
       const description = document.createElement("dd");
-      description.textContent = value;
+      description.textContent = String(value)
+        .replace(/^Склад:\s*/i, "")
+        .replace(/^Рекомендації щодо застосування:\s*/i, "");
       row.append(term, description);
       characteristicsList.append(row);
     });
@@ -34239,12 +34279,22 @@ function updateHeaderActions() {
   const headerActions = document.querySelector("[data-header-actions]");
   if (!headerActions) return;
   const accountLink = headerActions.querySelector("[data-account-link]");
-  const adminLink = headerActions.querySelector("[data-admin-link]");
+  let adminLink = headerActions.querySelector("[data-admin-link]");
   if (accountLink) {
-    accountLink.textContent = authState ? "Кабінет" : "Увійти / Кабінет";
+    const accountName = authState?.profile.full_name?.trim();
+    accountLink.textContent = authState ? (accountName || "Кабінет") : "Увійти / Зареєструватися";
   }
-  if (adminLink) {
-    adminLink.hidden = authState?.profile.role !== "sysadmin";
+  if (authState?.profile.role === "sysadmin") {
+    if (!adminLink) {
+      adminLink = document.createElement("a");
+      adminLink.className = "header-action header-admin";
+      adminLink.dataset.adminLink = "";
+      adminLink.href = "admin.html";
+      adminLink.textContent = "Панель сисадміна";
+      headerActions.appendChild(adminLink);
+    }
+  } else if (adminLink) {
+    adminLink.remove();
   }
 }
 
@@ -34260,21 +34310,14 @@ function initHeaderActions() {
   accountLink.className = "header-action";
   accountLink.dataset.accountLink = "";
   accountLink.href = "account.html";
-  accountLink.textContent = "Увійти / Кабінет";
+  accountLink.textContent = "Увійти / Зареєструватися";
 
   const cartLink = document.createElement("a");
   cartLink.className = "header-action header-cart";
   cartLink.href = "checkout.html";
   cartLink.innerHTML = '<span aria-hidden="true">🛒</span><span>Кошик</span><span class="cart-count" data-cart-count hidden>0</span>';
 
-  const adminLink = document.createElement("a");
-  adminLink.className = "header-action header-admin";
-  adminLink.dataset.adminLink = "";
-  adminLink.href = "admin.html";
-  adminLink.textContent = "Панель сисадміна";
-  adminLink.hidden = true;
-
-  actions.append(accountLink, cartLink, adminLink);
+  actions.append(accountLink, cartLink);
   nav.insertBefore(actions, menu || null);
   updateCartCount();
   updateHeaderActions();
@@ -34441,6 +34484,9 @@ function initCheckoutPage() {
       const row = document.createElement("article");
       row.className = "checkout-item";
       row.innerHTML = `
+        <div class="checkout-item-media">
+          ${product.image ? `<img src="${product.image}" alt="" loading="lazy" decoding="async">` : '<div class="checkout-item-placeholder" aria-hidden="true">Фото</div>'}
+        </div>
         <div class="checkout-item-info">
           <strong>${product.title}</strong>
           <span>${product.price == null ? "Ціна уточнюється" : `${product.price} грн`}</span>

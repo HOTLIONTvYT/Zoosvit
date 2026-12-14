@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#173f35">
   <title>Товар — ZooSvit</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -18,6 +18,10 @@
         <a href="delivery.html">Доставка й оплата</a>
         <a href="contacts.html">Контакти</a>
       </nav>
+      <div class="header-actions" data-header-actions>
+        <a class="header-action" data-account-link href="account.html">Увійти / Зареєструватися</a>
+        <a class="header-action header-cart" href="checkout.html"><span aria-hidden="true">🛒</span><span>Кошик</span><span class="cart-count" data-cart-count hidden>0</span></a>
+      </div>
       <button class="menu-btn" id="menuBtn" type="button" aria-label="Відкрити меню" aria-expanded="false">☰</button>
     </div>
   </header>
@@ -25,32 +29,29 @@
   <main class="product-page">
     <div class="container" id="productDetail">
       <div class="product-detail">
-        <div>
-          <article class="product-main">
-            <div class="product-media">
-              <img id="productImage" alt="" loading="eager" fetchpriority="high" decoding="async" hidden>
-            </div>
-            <div class="product-labels">
-              <span class="product-label" id="productType"></span>
-              <span class="product-label product-label-muted" id="productAudience"></span>
-            </div>
-            <h1 id="productTitle"></h1>
-            <p class="product-description" id="productDescription"></p>
-          </article>
-
-          <section class="characteristics" aria-labelledby="characteristicsTitle">
-            <h2 id="characteristicsTitle">Характеристики</h2>
-            <div class="characteristics-list" id="characteristicsList"></div>
-          </section>
+        <div class="product-media">
+          <img id="productImage" alt="" loading="eager" fetchpriority="high" decoding="async" hidden>
+          <div class="product-image-fallback" id="productImageFallback" aria-hidden="true">Фото товару</div>
         </div>
-
-        <aside class="product-buy-box">
+        <article class="product-main">
+          <span class="product-brand" id="productBrand"></span>
+          <div class="product-labels">
+            <span class="product-label" id="productType"></span>
+            <span class="product-label product-label-muted" id="productAudience"></span>
+          </div>
+          <h1 id="productTitle"></h1>
+          <div class="product-description" id="productDescription"></div>
           <div class="product-buy-summary">
             <p class="product-price" id="productPrice"></p>
             <p class="product-stock" id="productStock" aria-live="polite"></p>
           </div>
           <button class="button" id="productBuyButton" type="button" disabled>Купити</button>
-        </aside>
+        </article>
+
+        <section class="characteristics" aria-labelledby="characteristicsTitle">
+          <h2 id="characteristicsTitle">Характеристики</h2>
+          <div class="characteristics-list" id="characteristicsList"></div>
+        </section>
       </div>
     </div>
     <div class="container product-not-found" id="productNotFound" hidden>
@@ -78,6 +79,6 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=55"></script>
+  <script src="script.js?v=56"></script>
 </body>
 </html>
