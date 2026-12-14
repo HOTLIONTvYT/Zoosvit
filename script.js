@@ -34841,18 +34841,31 @@ function initAccountPage() {
   async function loadOwnerSummary(client) {
     if (!authState || authState.profile.role !== "sysadmin" || !ownerPanel) return;
     ownerPanel.hidden = false;
+    let overridesCount = 0;
+    let ordersCount = 0;
+
     try {
-      const [overridesResult, ordersResult] = await Promise.all([
-        client.from("product_overrides").select("id", { count: "exact", head: true }),
-        client.from("orders").select("id", { count: "exact", head: true }).in("status", ["new", "processing", "shipped"])
-      ]);
-      if (overridesResult.error) throw overridesResult.error;
-      if (ordersResult.error) throw ordersResult.error;
-      document.getElementById("overridesCount").textContent = String(overridesResult.count ?? 0);
-      document.getElementById("activeOrdersCount").textContent = String(ordersResult.count ?? 0);
+      const { count, error } = await client
+        .from("product_overrides")
+        .select("id", { count: "exact", head: true });
+      if (error) throw error;
+      overridesCount = count ?? 0;
     } catch (error) {
-      showError(ownerMessage, error);
+      console.warn("Не вдалося завантажити кількість product_overrides:", error);
     }
+
+    try {
+      const { count, error } = await client
+        .from("orders")
+        .select("id", { count: "exact", head: true });
+      if (error) throw error;
+      ordersCount = count ?? 0;
+    } catch (error) {
+      console.warn("Не вдалося завантажити кількість orders:", error);
+    }
+
+    document.getElementById("overridesCount").textContent = String(overridesCount);
+    document.getElementById("activeOrdersCount").textContent = String(ordersCount);
   }
 
   async function deleteTestOrders(client) {
