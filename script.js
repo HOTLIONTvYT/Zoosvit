@@ -1602,9 +1602,8 @@ async function initCheckoutPage() {
   const empty = document.getElementById("checkoutEmpty");
   const form = document.getElementById("checkoutForm");
   const totalElement = document.getElementById("checkoutTotal");
-  const deliveryDetails = document.getElementById("novaPostaDetails");
+  const deliveryDetails = document.getElementById("deliveryDetails");
   const pickupDetails = document.getElementById("selfPickupDetails");
-  const onlinePaymentHint = document.getElementById("onlinePaymentHint");
   const developerTestMode = document.getElementById("developerTestMode");
   const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
@@ -1673,16 +1672,11 @@ async function initCheckoutPage() {
 
   function updateDelivery() {
     const method = getField("deliveryMethod").value;
-    deliveryDetails.hidden = method !== "nova-posta";
+    deliveryDetails.hidden = method === "self-pickup";
     pickupDetails.hidden = method !== "self-pickup";
     deliveryDetails.querySelectorAll("input").forEach((input) => {
-      input.required = method === "nova-posta";
+      input.required = method !== "self-pickup";
     });
-  }
-
-  function updatePayment() {
-    const method = getField("paymentMethod").value;
-    onlinePaymentHint.hidden = method !== "card";
   }
 
   function escapeTelegramHtml(value) {
@@ -1694,18 +1688,14 @@ async function initCheckoutPage() {
   }
 
   function buildOrderTelegramMessage(order) {
-    const paymentNames = {
-      cod: "Оплата при отриманні (Накладений платіж)",
-      card: "Оплата на рахунок ФОП (IBAN / картка-ключ)"
+    const deliveryNames = {
+      "nova-posta": "Нова Пошта",
+      ukrposhta: "Укрпошта",
+      "self-pickup": "Самовивіз (м. Харків)"
     };
-    const deliveryTypeNames = {
-      department: "відділення",
-      postomat: "поштомат",
-      courier: "кур’єр"
-    };
-    const deliveryInfo = order.delivery_method === "nova-posta"
-      ? `Нова Пошта — ${order.delivery_details.city}, ${deliveryTypeNames[order.delivery_details.type] || order.delivery_details.type}, ${order.delivery_details.branch}`
-      : "Самовивіз";
+    const deliveryInfo = order.delivery_method === "self-pickup"
+      ? deliveryNames[order.delivery_method]
+      : `${deliveryNames[order.delivery_method]} — ${order.delivery_details.city}, ${order.delivery_details.branch}`;
     const productLines = order.items.map((item) => {
       const quantity = Number(item.quantity || 0);
       const price = Number(item.price || 0);
@@ -1716,7 +1706,7 @@ async function initCheckoutPage() {
       `👤 <b>Клієнт:</b> ${escapeTelegramHtml(order.customer_name)}`,
       `📞 <b>Телефон:</b> ${escapeTelegramHtml(order.customer_phone)}`,
       `🚚 <b>Доставка:</b> ${escapeTelegramHtml(deliveryInfo)}`,
-      `💳 <b>Оплата:</b> ${escapeTelegramHtml(paymentNames[order.payment_method] || order.payment_method)}`,
+      `💳 <b>Оплата:</b> ${escapeTelegramHtml(order.payment_method)}`,
       "🛒 <b>Товари:</b>",
       productLines,
       `💰 <b>Сума до сплати:</b> ${Number(order.total_price || 0)} грн`
@@ -1748,18 +1738,10 @@ async function initCheckoutPage() {
   }
 
   getField("deliveryMethod").forEach((radio) => radio.addEventListener("change", updateDelivery));
-  getField("paymentMethod").forEach((radio) => radio.addEventListener("change", updatePayment));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const phone = getField("phone").value;
     const checkoutError = document.getElementById("checkoutError");
-    const emailInput = getField("email");
-    if (!validateRealEmailInput(emailInput)) {
-      checkoutError.textContent = REAL_EMAIL_ERROR;
-      checkoutError.className = "form-message error";
-      checkoutError.hidden = false;
-      return;
-    }
     if (!isValidUaPhone(phone)) {
       checkoutError.textContent = UA_PHONE_ERROR;
       checkoutError.className = "form-message error";
@@ -1784,22 +1766,27 @@ async function initCheckoutPage() {
     }).filter(Boolean);
     if (!items.length) return;
     const order = {
-      customer_name: getField("customerName").value.trim(),
+      customer_name: `${getField("customerName").value.trim()} ${getField("customerSurname").value.trim()}`.trim(),
       customer_phone: phone.trim(),
-      customer_email: getField("email").value.trim(),
+      customer_email: authState?.user.email || "",
       items,
       total_price: testMode ? 0 : items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0),
       delivery_method: getField("deliveryMethod").value,
-      delivery_details: getField("deliveryMethod").value === "nova-posta"
-        ? { city: getField("city").value.trim(), type: getField("novaPostaType").value, branch: getField("branch").value.trim() }
-        : { location: "Самовивіз" },
-      payment_method: getField("paymentMethod").value,
+      delivery_details: getField("deliveryMethod").value === "self-pickup"
+        ? { location: "Самовивіз (м. Харків)" }
+        : { city: getField("city").value.trim(), branch: getField("branch").value.trim() },
+      comment: getField("comment").value.trim(),
+      payment_method: "Оплата на рахунок ФОП (IBAN)",
       status: "new"
     };
     try {
       const client = await getSupabaseClient();
       if (!client) throw new Error("Налаштуйте Supabase, щоб зберегти замовлення");
-      const { error } = await client.from("orders").insert([order]);
+      const { data, error } = await client
+        .from("orders")
+        .insert([order])
+        .select("id")
+        .single();
       if (error) throw error;
       try {
         await sendTelegramOrderNotification(client, order);
@@ -1808,6 +1795,10 @@ async function initCheckoutPage() {
       }
       saveCart([]);
       renderCart();
+      const orderNumber = data?.id || "";
+      document.getElementById("checkoutSuccessTitle").textContent = `Замовлення №${orderNumber} прийнято! Оплата на рахунок ФОП`;
+      document.getElementById("paymentTotal").textContent = `${new Intl.NumberFormat("uk-UA").format(order.total_price)} грн`;
+      document.getElementById("paymentPurpose").textContent = `Оплата за зоотовари, замовлення №${orderNumber}`;
       document.getElementById("checkoutSuccess").hidden = false;
       form.hidden = true;
     } catch (error) {
@@ -1816,17 +1807,42 @@ async function initCheckoutPage() {
     }
   });
 
+  document.getElementById("copyIbanButton")?.addEventListener("click", async () => {
+    const iban = document.getElementById("paymentIban").textContent;
+    const button = document.getElementById("copyIbanButton");
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(iban);
+      } else {
+        const temporary = document.createElement("textarea");
+        temporary.value = iban;
+        temporary.setAttribute("readonly", "");
+        temporary.style.position = "fixed";
+        temporary.style.opacity = "0";
+        document.body.append(temporary);
+        temporary.select();
+        const copied = document.execCommand("copy");
+        temporary.remove();
+        if (!copied) throw new Error("Clipboard API недоступна");
+      }
+      button.textContent = "Скопійовано!";
+      window.setTimeout(() => { button.textContent = "📋 Скопіювати IBAN"; }, 1600);
+    } catch (error) {
+      console.error("Не вдалося скопіювати IBAN:", error);
+      button.textContent = "Не вдалося скопіювати";
+      window.setTimeout(() => { button.textContent = "📋 Скопіювати IBAN"; }, 1600);
+    }
+  });
+
   getSupabaseClient().then(() => refreshAuthState()).then(() => {
     if (!authState) return;
     updateDeveloperTestModeVisibility();
     getField("customerName").value = authState.profile.full_name || "";
     setPhoneInputValue(getField("phone"), authState.profile.phone || "");
-    getField("email").value = authState.user.email || "";
   }).catch(() => {});
   developerTestToggle?.addEventListener("change", renderCart);
   document.addEventListener("zoosvit-client-view-change", updateDeveloperTestModeVisibility);
   updateDelivery();
-  updatePayment();
   renderCart();
 }
 

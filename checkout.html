@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Оформлення — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=93">
+  <link rel="stylesheet" href="style.css?v=94">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -53,33 +53,40 @@
         <h2>Дані отримувача</h2>
         <div class="form-grid">
           <label>Ім’я<input name="customerName" autocomplete="name" required></label>
-          <label>Телефон<input name="phone" type="tel" inputmode="tel" maxlength="19" placeholder="+380 (XX) XXX-XX-XX" autocomplete="tel" required></label>
-          <label class="full-width">Email<input name="email" type="email" autocomplete="email" required></label>
+          <label>Прізвище<input name="customerSurname" autocomplete="family-name" required></label>
+          <label class="full-width">Телефон<input name="phone" type="tel" inputmode="tel" maxlength="19" placeholder="+380 (XX) XXX-XX-XX" autocomplete="tel" required></label>
         </div>
         <fieldset class="choice-group">
           <legend>Доставка</legend>
           <label><input type="radio" name="deliveryMethod" value="nova-posta" checked>Нова Пошта</label>
-          <label><input type="radio" name="deliveryMethod" value="self-pickup">Самовивіз</label>
+          <label><input type="radio" name="deliveryMethod" value="ukrposhta">Укрпошта</label>
+          <label><input type="radio" name="deliveryMethod" value="self-pickup">Самовивіз (м. Харків)</label>
         </fieldset>
-        <div id="novaPostaDetails" class="form-grid">
+        <div id="deliveryDetails" class="form-grid">
           <label>Місто<input name="city" required></label>
-          <label>Тип отримання<select name="novaPostaType"><option value="department">Відділення</option><option value="postomat">Поштомат</option><option value="courier">Кур’єр</option></select></label>
-          <label class="full-width">Відділення / адреса кур’єра<input name="branch" required></label>
+          <label>Номер відділення / поштомату або адреса кур'єра<input name="branch" required></label>
         </div>
-        <div id="selfPickupDetails" class="pickup-info" hidden>Самовивіз із магазину. Адресу уточнить менеджер.</div>
-        <fieldset class="choice-group">
-          <legend>Оплата</legend>
-          <label><input type="radio" name="paymentMethod" value="cod">Оплата при отриманні (Накладений платіж)</label>
-          <label><input type="radio" name="paymentMethod" value="card" checked>Оплата на рахунок ФОП (IBAN / картка-ключ)</label>
-        </fieldset>
-        <p class="payment-hint" id="onlinePaymentHint">Після підтвердження замовлення менеджер надішле вам офіційні реквізити ФОП (IBAN) для зручної оплати через Приват24, Monobank або інший банк.</p>
+        <div id="selfPickupDetails" class="pickup-info" hidden>
+          <strong>Самовивіз у Харкові</strong>
+          <span>Адреса: м. Харків, вул. [Вкажіть адресу самовивозу]</span>
+          <span>Графік роботи: Пн–Сб, 10:00–18:00</span>
+        </div>
+        <label class="checkout-comment">Коментар до замовлення<textarea name="comment" rows="3" placeholder="Наприклад: Не телефонувати, написати в Telegram/Viber"></textarea></label>
         <button class="button button-green checkout-submit" type="submit">Підтвердити замовлення</button>
         <p class="form-message" id="checkoutError" hidden></p>
       </form>
       <div class="checkout-card checkout-success" id="checkoutSuccess" hidden>
         <span class="success-icon">✓</span>
-        <h2>Дякуємо!</h2>
-        <p>Ваше замовлення успішно оформлено. Менеджер зв’яжеться з вами для підтвердження.</p>
+        <h2 id="checkoutSuccessTitle">Замовлення прийнято!</h2>
+        <p class="payment-card-subtitle">Оплата на рахунок ФОП</p>
+        <div class="payment-details">
+          <div><span>Точна сума до сплати</span><strong id="paymentTotal">0 грн</strong></div>
+          <div><span>Отримувач (ФОП)</span><strong>ФОП [Вкажіть ПІБ ФОП]</strong></div>
+          <div><span>IBAN</span><strong id="paymentIban">UA000000000000000000000000000</strong></div>
+          <div><span>Призначення платежу</span><strong id="paymentPurpose">Оплата за зоотовари</strong></div>
+        </div>
+        <button class="button button-outline" id="copyIbanButton" type="button">📋 Скопіювати IBAN</button>
+        <p class="payment-note">Після переказу коштів через Приват24 або Monobank ми одразу передамо замовлення на відправку.</p>
         <a class="button button-green" href="index.html">Повернутися до каталогу</a>
       </div>
     </section>
@@ -93,6 +100,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=93"></script>
+  <script src="script.js?v=94"></script>
 </body>
 </html>

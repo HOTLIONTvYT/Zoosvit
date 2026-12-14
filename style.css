@@ -117,14 +117,15 @@ button {
 .header-search {
   position: relative;
   height: 48px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  overflow: visible;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
   border: 2px solid #2f7d32;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--white);
 }
+.header-search input { flex: 1; }
+.header-search button { flex: none; }
 .header-search-autocomplete {
   position: absolute;
   top: calc(100% + 8px);
@@ -1383,6 +1384,21 @@ h2, h3, p { margin-top: 0; }
 .checkout-form { align-self: start; }
 .form-grid { grid-template-columns: 1fr 1fr; }
 .form-grid .full-width { grid-column: 1 / -1; }
+.checkout-comment {
+  display: grid;
+  gap: 7px;
+  margin-top: 18px;
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 700;
+}
+.checkout-comment textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
 .choice-group {
   display: flex;
   flex-wrap: wrap;
@@ -1399,6 +1415,7 @@ h2, h3, p { margin-top: 0; }
 }
 .choice-group label {
   display: flex;
+  flex: 1 1 0;
   min-height: 48px;
   align-items: center;
   gap: 9px;
@@ -1422,21 +1439,15 @@ h2, h3, p { margin-top: 0; }
 }
 .choice-group input { accent-color: #2f7d32; }
 .pickup-info {
-  padding: 13px;
-  border-radius: 8px;
-  background: #edf7ee;
-  color: #246728;
-  font-size: 13px;
-}
-.payment-hint {
-  margin: 12px 0 0;
-  padding: 14px;
-  border: 1px solid #bad8c1;
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid #dce9df;
   border-radius: 10px;
   background: #edf7ee;
   color: #246728;
   font-size: 13px;
-  line-height: 1.55;
 }
 .checkout-submit { width: 100%; margin-top: 22px; }
 .developer-test-mode {
@@ -1453,6 +1464,21 @@ h2, h3, p { margin-top: 0; }
   font-weight: 700;
 }
 .checkout-success { text-align: center; }
+.payment-card-subtitle { color: var(--green); font-weight: 800; }
+.payment-details {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafb;
+  text-align: left;
+}
+.payment-details div { display: grid; gap: 4px; }
+.payment-details span { color: var(--muted); font-size: 12px; }
+.payment-details strong { overflow-wrap: anywhere; color: var(--forest); }
+.payment-note { color: var(--muted); font-size: 13px; }
 .success-icon {
   width: 58px;
   height: 58px;
