@@ -361,7 +361,45 @@ if (productGrid) {
   const emptyMessage = document.getElementById("emptyMessage");
   const resultsLabel = document.getElementById("resultsLabel");
   const headerSearchInput = document.getElementById("headerSearchInput");
+  const mobileFilterButton = document.getElementById("mobileFilterButton");
+  const mobileFilterClose = document.getElementById("mobileFilterClose");
+  const mobileFilterApply = document.getElementById("mobileFilterApply");
+  const catalogFilters = document.getElementById("catalogFilters");
   let smallCollection = false;
+
+  function initMobileFilterDrawer() {
+    if (!mobileFilterButton || !mobileFilterClose || !mobileFilterApply || !catalogFilters) return;
+    const mobileMedia = window.matchMedia("(max-width: 768px)");
+    const closeDrawer = () => {
+      catalogFilters.classList.remove("open");
+      document.body.classList.remove("mobile-filter-open");
+      mobileFilterButton.setAttribute("aria-expanded", "false");
+      if (mobileMedia.matches) catalogFilters.setAttribute("aria-hidden", "true");
+    };
+    const openDrawer = () => {
+      catalogFilters.classList.add("open");
+      document.body.classList.add("mobile-filter-open");
+      mobileFilterButton.setAttribute("aria-expanded", "true");
+      catalogFilters.setAttribute("aria-hidden", "false");
+      mobileFilterClose.focus();
+    };
+    const syncMedia = () => {
+      if (mobileMedia.matches) {
+        catalogFilters.setAttribute("aria-hidden", String(!catalogFilters.classList.contains("open")));
+      } else {
+        catalogFilters.removeAttribute("aria-hidden");
+        closeDrawer();
+      }
+    };
+    mobileFilterButton.addEventListener("click", openDrawer);
+    mobileFilterClose.addEventListener("click", closeDrawer);
+    mobileFilterApply.addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && catalogFilters.classList.contains("open")) closeDrawer();
+    });
+    mobileMedia.addEventListener("change", syncMedia);
+    syncMedia();
+  }
 
   function applyCatalogUrlFilters() {
     const params = new URLSearchParams(window.location.search);
@@ -472,6 +510,7 @@ if (productGrid) {
     renderProducts();
   });
 
+  initMobileFilterDrawer();
   updatePriceOutput();
   applyCatalogUrlFilters();
   loadProductOverrides().then(() => {
@@ -2161,7 +2200,53 @@ async function initAdminPage() {
   }
 }
 
+function initMobileBottomBar() {
+  if (document.getElementById("mobileBottomBar")) return;
+  const bottomBar = document.createElement("nav");
+  bottomBar.id = "mobileBottomBar";
+  bottomBar.className = "mobile-bottom-bar";
+  bottomBar.setAttribute("aria-label", "Мобільна навігація");
+  bottomBar.innerHTML = `
+    <a href="index.html" data-mobile-home>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.8 12 3l9 7.8v9.7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20.5z"/><path d="M9 21v-7h6v7"/></svg>
+      <span>Головна</span>
+    </a>
+    <a href="index.html#catalog" data-mobile-catalog>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Каталог</span>
+    </a>
+    <a href="checkout.html" data-mobile-cart>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L21 8H6"/></svg>
+      <span>Кошик</span>
+      <span class="mobile-bottom-cart-count" data-cart-count hidden>0</span>
+    </a>
+    <a href="account.html" data-mobile-account>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      <span>Кабінет</span>
+    </a>`;
+  document.body.append(bottomBar);
+  const path = window.location.pathname.toLowerCase();
+  const isHome = path.endsWith("/index.html") || path.endsWith("/");
+  const isCheckout = path.endsWith("/checkout.html");
+  const isAccount = path.endsWith("/account.html");
+  const activeLink = isCheckout
+    ? bottomBar.querySelector("[data-mobile-cart]")
+    : isAccount
+      ? bottomBar.querySelector("[data-mobile-account]")
+      : isHome
+        ? bottomBar.querySelector("[data-mobile-home]")
+        : null;
+  activeLink?.setAttribute("aria-current", "page");
+  const catalogLink = bottomBar.querySelector("[data-mobile-catalog]");
+  catalogLink?.addEventListener("click", (event) => {
+    if (!isHome) return;
+    event.preventDefault();
+    document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
 function initZooSvitShop() {
+  initMobileBottomBar();
   initPhoneMasks();
   initHeaderActions();
   initHeaderSearch();

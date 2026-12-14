@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#173f35">
   <title>ZooSvit — товари для улюбленців</title>
-  <link rel="stylesheet" href="style.css?v=90">
+  <link rel="stylesheet" href="style.css?v=91">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -63,10 +63,11 @@
       </div>
 
       <div class="catalog-layout">
-        <aside class="catalog-sidebar" aria-label="Фільтри товарів">
+        <aside class="catalog-sidebar" id="catalogFilters" aria-label="Фільтри товарів">
           <div class="sidebar-heading">
             <span class="sidebar-title">Фільтри</span>
             <button class="reset-filters" id="resetFilters" type="button">Скинути</button>
+            <button class="mobile-filter-close" id="mobileFilterClose" type="button" aria-label="Закрити фільтри">✕</button>
           </div>
 
           <fieldset class="filter-group">
@@ -113,20 +114,26 @@
             </div>
             <input id="priceRange" type="range" min="0" max="9000" step="100" value="9000" aria-label="Максимальна ціна">
           </fieldset>
+          <div class="mobile-filter-footer">
+            <button class="button button-green" id="mobileFilterApply" type="button">Показати товари</button>
+          </div>
         </aside>
 
         <div class="catalog-products">
           <div class="catalog-meta">
             <p id="resultsLabel" aria-live="polite">Каталог</p>
-            <label class="sort-control">
-              <span>Сортування:</span>
-              <select id="productSort">
-                <option value="default">За замовчуванням</option>
-                <option value="price-asc">Спочатку дешевші</option>
-                <option value="price-desc">Спочатку дорожчі</option>
-                <option value="name-asc">За назвою А–Я</option>
-              </select>
-            </label>
+            <div class="catalog-meta-controls">
+              <button class="mobile-filter-button" id="mobileFilterButton" type="button" aria-controls="catalogFilters" aria-expanded="false">🎛️ Фільтри</button>
+              <label class="sort-control">
+                <span>Сортування:</span>
+                <select id="productSort">
+                  <option value="default">За замовчуванням</option>
+                  <option value="price-asc">Спочатку дешевші</option>
+                  <option value="price-desc">Спочатку дорожчі</option>
+                  <option value="name-asc">За назвою А–Я</option>
+                </select>
+              </label>
+            </div>
           </div>
           <div class="product-grid" id="productGrid" aria-live="polite"></div>
           <div class="empty-state" id="emptyState">
@@ -159,6 +166,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=90"></script>
+  <script src="script.js?v=91"></script>
 </body>
 </html>
