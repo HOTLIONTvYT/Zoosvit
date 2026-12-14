@@ -1533,6 +1533,20 @@ h2, h3, p { margin-top: 0; }
   font-weight: 800;
   box-shadow: 0 5px 14px rgba(91,43,131,.16);
 }
+.director-role-badge {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 38px;
+  align-items: center;
+  padding: 8px 13px;
+  border: 1px solid #d5b15c;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #fff1b8, #1d6682);
+  color: #173b50;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 5px 14px rgba(29,102,130,.16);
+}
 .account-role-badge {
   margin-top: 10px;
 }

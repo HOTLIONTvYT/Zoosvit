@@ -583,9 +583,14 @@ const ZOOSVIT_AUTH_MODE_KEY = "zoosvit-auth-mode";
 const ZOOSVIT_LOCAL_ORDERS_KEY = "zoosvit-local-orders";
 const ZOOSVIT_PURCHASE_INTENT_KEY = "zoosvit-purchase-intent";
 const ZOOSVIT_CREATOR_EMAIL = "maxbook212010@ukr.net";
+const ZOOSVIT_DIRECTOR_EMAIL = "22222__@ukr.net";
 
 function isCreatorEmail(email) {
   return String(email || "").trim().toLowerCase() === ZOOSVIT_CREATOR_EMAIL;
+}
+
+function isDirectorEmail(email) {
+  return String(email || "").trim().toLowerCase() === ZOOSVIT_DIRECTOR_EMAIL;
 }
 
 function getStoredCart() {
@@ -750,7 +755,8 @@ async function refreshAuthState() {
   }
   const profile = await fetchProfile(client, session.user);
   const isCreator = isCreatorEmail(session.user.email);
-  if (profile.role === "banned" && !isCreator) {
+  const isDirector = isDirectorEmail(session.user.email);
+  if (profile.role === "banned" && !isCreator && !isDirector) {
     await client.auth.signOut();
     authState = null;
     updateHeaderActions();
@@ -761,7 +767,7 @@ async function refreshAuthState() {
     user: session.user,
     profile: {
       ...profile,
-      role: isCreator
+      role: isCreator || isDirector
         ? "sysadmin"
         : (["sysadmin", "manager", "banned", "user"].includes(profile.role) ? profile.role : "user")
     }
@@ -1030,11 +1036,15 @@ async function signIn(email, password) {
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   const profile = await fetchProfile(client, data.user);
-  if (profile.role === "banned" && !isCreatorEmail(data.user.email)) {
+  if (profile.role === "banned"
+    && !isCreatorEmail(data.user.email)
+    && !isDirectorEmail(data.user.email)) {
     await client.auth.signOut();
     throw new Error("Ваш акаунт заблоковано");
   }
-  if (profile.role === "sysadmin" || isCreatorEmail(data.user.email)) {
+  if (profile.role === "sysadmin"
+    || isCreatorEmail(data.user.email)
+    || isDirectorEmail(data.user.email)) {
     await setAuthMode("sysadmin");
   } else {
     await setAuthMode("session");
@@ -1288,12 +1298,15 @@ function initAccountPage() {
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
     if (roleBadge) {
+      const isDirector = isDirectorEmail(authState.user.email);
       const isCreator = authState.profile.role === "sysadmin" || isCreatorEmail(authState.user.email);
-      const badge = isCreator
-        ? { text: "👑 Творець / Головний сисадмін", className: "creator-role-badge" }
-        : authState.profile.role === "manager"
-          ? { text: "🛡️ Менеджер магазину", className: "manager-role-badge" }
-          : null;
+      const badge = isDirector
+        ? { text: "💼 Директор", className: "director-role-badge" }
+        : isCreator
+          ? { text: "👑 Творець / Головний сисадмін", className: "creator-role-badge" }
+          : authState.profile.role === "manager"
+            ? { text: "🛡️ Менеджер магазину", className: "manager-role-badge" }
+            : null;
       roleBadge.hidden = !badge;
       roleBadge.textContent = badge?.text || "";
       roleBadge.className = badge
@@ -1660,10 +1673,13 @@ async function initAdminPage() {
         const card = document.createElement("article");
         card.className = "admin-user";
         const isCreator = isCreatorEmail(profile.email);
+        const isDirector = isDirectorEmail(profile.email);
         card.innerHTML = `
           <div><strong>${profile.full_name || profile.email || "Користувач"}</strong><span>${profile.email || ""} · ${profile.phone || ""}</span></div>
-          ${isCreator
-            ? '<div><span>Роль</span><strong class="creator-role-badge">👑 Творець / Головний сисадмін</strong></div>'
+          ${isDirector
+            ? '<div><span>Роль</span><strong class="director-role-badge">💼 Директор</strong></div>'
+            : isCreator
+              ? '<div><span>Роль</span><strong class="creator-role-badge">👑 Творець / Головний сисадмін</strong></div>'
             : `<label>Роль
                 <select data-role>
                   <option value="user">Покупець</option>
@@ -1671,7 +1687,7 @@ async function initAdminPage() {
                   <option value="banned">Заблокований</option>
                 </select>
               </label>`}`;
-        if (!isCreator) {
+        if (!isCreator && !isDirector) {
           const select = card.querySelector("[data-role]");
           select.value = ["user", "manager", "banned"].includes(profile.role) ? profile.role : "user";
           select.addEventListener("change", async () => {
