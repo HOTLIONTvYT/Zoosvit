@@ -34492,6 +34492,7 @@ function initHeaderActions() {
 function initHeaderSearch() {
   const form = document.getElementById("headerSearchForm");
   const input = document.getElementById("headerSearchInput");
+  const voiceButton = form?.querySelector("[data-voice-search]");
   if (!form || !input) return;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -34506,6 +34507,41 @@ function initHeaderSearch() {
     } else {
       window.location.href = `index.html?search=${encodeURIComponent(query)}`;
     }
+  });
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition || !voiceButton) return;
+  voiceButton.hidden = false;
+  const recognition = new SpeechRecognition();
+  recognition.lang = "uk-UA";
+  recognition.interimResults = false;
+  recognition.continuous = false;
+  voiceButton.addEventListener("click", () => {
+    try {
+      recognition.start();
+    } catch (error) {
+      console.error("Не вдалося запустити голосовий пошук:", error);
+      voiceButton.classList.remove("listening");
+    }
+  });
+  recognition.addEventListener("start", () => {
+    voiceButton.classList.add("listening");
+    voiceButton.setAttribute("aria-label", "Прослуховування...");
+  });
+  recognition.addEventListener("result", (event) => {
+    const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+    if (!transcript) return;
+    input.value = transcript;
+    form.requestSubmit();
+  });
+  recognition.addEventListener("end", () => {
+    voiceButton.classList.remove("listening");
+    voiceButton.setAttribute("aria-label", "Голосовий пошук");
+  });
+  recognition.addEventListener("error", (event) => {
+    console.error("Помилка голосового пошуку:", event.error);
+    voiceButton.classList.remove("listening");
+    voiceButton.setAttribute("aria-label", "Голосовий пошук");
   });
 }
 
