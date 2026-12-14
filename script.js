@@ -1578,14 +1578,18 @@ async function initCheckoutPage() {
 async function initAdminPage() {
   const adminPage = document.getElementById("adminPage");
   if (!adminPage) return;
-  const list = document.getElementById("adminOrders");
+  const list = document.getElementById("adminOrdersList");
   const analytics = document.getElementById("adminAnalytics");
   const users = document.getElementById("adminUsers");
+  const changedProducts = document.getElementById("adminChangedProducts");
+  const promocodes = document.getElementById("adminPromocodes");
+  const downloadCsvButton = document.getElementById("downloadOrdersCsv");
   const errorBox = document.getElementById("adminError");
   const tabs = Array.from(document.querySelectorAll("[data-admin-tab]"));
   const panels = Array.from(document.querySelectorAll("[data-admin-panel]"));
   const client = await getSupabaseClient();
   await refreshAuthState();
+  await loadProductOverrides();
   const role = authState?.profile.role;
   if (role !== "sysadmin" && role !== "manager") {
     window.location.replace("account.html");
@@ -1620,6 +1624,54 @@ async function initAdminPage() {
   function isTestOrder(order) {
     return Boolean(order.is_test || order.test_marker || (Array.isArray(order.items) && order.items.some((item) => item.test_marker)));
   }
+
+  function orderStatusName(status) {
+    return {
+      new: "Нове",
+      processing: "В обробці",
+      shipped: "Відправлено",
+      completed: "Виконано",
+      cancelled: "Скасовано"
+    }[status] || "Нове";
+  }
+
+  function downloadOrdersCsv() {
+    const escapeCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const formatDate = (value) => {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("uk-UA");
+    };
+    const formatDelivery = (order) => {
+      if (order.delivery_method !== "nova-posta" || !order.delivery_details) {
+        return order.delivery_method || "";
+      }
+      const details = order.delivery_details;
+      return `Нова Пошта — ${details.city || ""}, ${details.branch || ""}`;
+    };
+    const rows = [
+      ["Дата", "Клієнт", "Телефон", "Доставка", "Оплата", "Сума", "Статус"],
+      ...orders.map((order) => [
+        formatDate(order.created_at),
+        order.customer_name || "",
+        order.customer_phone || order.phone || "",
+        formatDelivery(order),
+        order.payment_method || "",
+        Number(order.total_price || 0),
+        orderStatusName(order.status)
+      ])
+    ];
+    const csv = `\uFEFF${rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n")}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `zoosvit-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  downloadCsvButton?.addEventListener("click", downloadOrdersCsv);
 
   function renderAnalytics() {
     const completed = orders.filter((order) => order.status === "completed" && !isTestOrder(order));
@@ -1710,6 +1762,221 @@ async function initAdminPage() {
     }
   }
 
+  async function renderChangedProducts() {
+    if (role !== "sysadmin" || !client || !changedProducts) return;
+    changedProducts.innerHTML = '<p class="empty-admin">Завантаження змінених товарів...</p>';
+    try {
+      const { data, error } = await client
+        .from("product_overrides")
+        .select("*")
+        .order("product_id");
+      if (error) throw error;
+      const overrides = (data || []).filter((override) =>
+        override.custom_price != null || override.in_stock != null || override.badge);
+      changedProducts.replaceChildren();
+      const heading = document.createElement("h2");
+      heading.className = "admin-section-title";
+      heading.textContent = "Керування правками";
+      changedProducts.append(heading);
+      if (!overrides.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-admin";
+        empty.textContent = "Змінених товарів немає.";
+        changedProducts.append(empty);
+        return;
+      }
+      overrides.forEach((override) => {
+        const product = products.find((item) => String(item.id) === String(override.product_id));
+        const card = document.createElement("article");
+        card.className = "admin-change-card";
+        const title = document.createElement("strong");
+        title.textContent = product?.title || `Товар #${override.product_id}`;
+        const details = document.createElement("div");
+        details.className = "admin-change-details";
+        const price = document.createElement("span");
+        price.textContent = override.custom_price != null
+          ? `Нова ціна: ${Number(override.custom_price)} грн`
+          : "Ціна стандартна";
+        const stock = document.createElement("span");
+        stock.textContent = override.in_stock != null
+          ? `Наявність: ${override.in_stock ? "Є" : "Немає"}`
+          : "Наявність стандартна";
+        const badge = document.createElement("span");
+        badge.textContent = override.badge
+          ? `Бейдж: ${({ sale: "Акція", hit: "Хіт", new: "Новинка" })[override.badge] || override.badge}`
+          : "Бейдж стандартний";
+        details.append(price, stock, badge);
+        const resetButton = document.createElement("button");
+        resetButton.type = "button";
+        resetButton.className = "button button-outline";
+        resetButton.textContent = "Скинути зміни";
+        resetButton.addEventListener("click", async () => {
+          resetButton.disabled = true;
+          try {
+            const { error } = await client
+              .from("product_overrides")
+              .delete()
+              .eq("product_id", String(override.product_id));
+            if (error) throw error;
+            productOverrides.delete(String(override.product_id));
+            if (product) {
+              product.price = product.defaultPrice !== undefined ? product.defaultPrice : product.price;
+              product.inStock = product.defaultInStock !== undefined ? product.defaultInStock : product.inStock;
+              product.isHidden = false;
+              product.badge = null;
+              product.isPinned = false;
+            }
+            await renderChangedProducts();
+          } catch (resetError) {
+            resetButton.disabled = false;
+            showError(errorBox, resetError);
+            errorBox.hidden = false;
+          }
+        });
+        card.append(title, details, resetButton);
+        changedProducts.append(card);
+      });
+    } catch (fetchError) {
+      showError(errorBox, fetchError);
+      errorBox.hidden = false;
+    }
+  }
+
+  async function renderPromocodes() {
+    if (role !== "sysadmin" || !client || !promocodes) return;
+    promocodes.innerHTML = '<p class="empty-admin">Завантаження промокодів...</p>';
+    try {
+      const { data, error } = await client
+        .from("promocodes")
+        .select("*")
+        .order("code");
+      if (error) throw error;
+      promocodes.replaceChildren();
+      const heading = document.createElement("h2");
+      heading.className = "admin-section-title";
+      heading.textContent = "Промокоди";
+      const form = document.createElement("form");
+      form.className = "promocode-form";
+      const codeLabel = document.createElement("label");
+      codeLabel.textContent = "Код";
+      const codeInput = document.createElement("input");
+      codeInput.name = "code";
+      codeInput.type = "text";
+      codeInput.required = true;
+      codeInput.maxLength = 30;
+      codeInput.autocomplete = "off";
+      codeLabel.append(codeInput);
+      const discountLabel = document.createElement("label");
+      discountLabel.textContent = "Відсоток знижки";
+      const discountInput = document.createElement("input");
+      discountInput.name = "discount";
+      discountInput.type = "number";
+      discountInput.min = "1";
+      discountInput.max = "100";
+      discountInput.step = "1";
+      discountInput.required = true;
+      discountLabel.append(discountInput);
+      const submit = document.createElement("button");
+      submit.type = "submit";
+      submit.className = "button button-green";
+      submit.textContent = "Створити промокод";
+      const message = document.createElement("p");
+      message.className = "form-message";
+      message.setAttribute("aria-live", "polite");
+      form.append(codeLabel, discountLabel, submit, message);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const code = codeInput.value.trim().toUpperCase();
+        const discount = Number(discountInput.value);
+        if (!code || !Number.isInteger(discount) || discount < 1 || discount > 100) {
+          message.textContent = "Введіть код і цілочисельну знижку від 1 до 100%";
+          message.className = "form-message error";
+          return;
+        }
+        submit.disabled = true;
+        try {
+          const { error: insertError } = await client.from("promocodes").insert([{
+            code,
+            discount_percent: discount,
+            is_active: true
+          }]);
+          if (insertError) throw insertError;
+          message.textContent = "Промокод створено";
+          message.className = "form-message success";
+          form.reset();
+          await renderPromocodes();
+        } catch (insertError) {
+          submit.disabled = false;
+          showError(message, insertError);
+        }
+      });
+      promocodes.append(heading, form);
+      const listElement = document.createElement("div");
+      listElement.className = "promocode-list";
+      if (!data?.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-admin";
+        empty.textContent = "Промокодів немає.";
+        listElement.append(empty);
+      }
+      (data || []).forEach((promo) => {
+        const card = document.createElement("article");
+        card.className = "promocode-card";
+        const info = document.createElement("div");
+        const code = document.createElement("strong");
+        code.textContent = promo.code;
+        const discount = document.createElement("span");
+        discount.textContent = `Знижка: ${promo.discount_percent}%`;
+        info.append(code, discount);
+        const toggleLabel = document.createElement("label");
+        toggleLabel.className = "promocode-toggle";
+        const toggle = document.createElement("input");
+        toggle.type = "checkbox";
+        toggle.checked = promo.is_active !== false;
+        toggle.addEventListener("change", async () => {
+          try {
+            const { error: updateError } = await client
+              .from("promocodes")
+              .update({ is_active: toggle.checked })
+              .eq("id", promo.id);
+            if (updateError) throw updateError;
+            promo.is_active = toggle.checked;
+          } catch (updateError) {
+            toggle.checked = !toggle.checked;
+            showError(errorBox, updateError);
+            errorBox.hidden = false;
+          }
+        });
+        toggleLabel.append(toggle, " Активний");
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "button button-outline";
+        deleteButton.textContent = "Видалити";
+        deleteButton.addEventListener("click", async () => {
+          deleteButton.disabled = true;
+          try {
+            const { error: deleteError } = await client
+              .from("promocodes")
+              .delete()
+              .eq("id", promo.id);
+            if (deleteError) throw deleteError;
+            await renderPromocodes();
+          } catch (deleteError) {
+            deleteButton.disabled = false;
+            showError(errorBox, deleteError);
+            errorBox.hidden = false;
+          }
+        });
+        card.append(info, toggleLabel, deleteButton);
+        listElement.append(card);
+      });
+      promocodes.append(listElement);
+    } catch (fetchError) {
+      showError(errorBox, fetchError);
+      errorBox.hidden = false;
+    }
+  }
+
   async function updateStatus(id, status) {
     try {
       if (client) {
@@ -1765,6 +2032,8 @@ async function initAdminPage() {
   if (role === "sysadmin") {
     renderAnalytics();
     renderUsers();
+    renderChangedProducts();
+    renderPromocodes();
   }
 }
 

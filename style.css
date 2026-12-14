@@ -1477,6 +1477,15 @@ h2, h3, p { margin-top: 0; }
   background: #edf7ee;
   color: #246728;
 }
+.admin-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.admin-section-title {
+  margin: 0 0 18px;
+  color: #1f2c33;
+}
 .analytics-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1519,6 +1528,80 @@ h2, h3, p { margin-top: 0; }
   color: #1f2c33;
 }
 .admin-user select option { color: #1f2c33; }
+.admin-change-card,
+.promocode-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.admin-change-card > strong { color: #1f2c33; }
+.admin-change-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-change-card .button {
+  grid-column: 2;
+  grid-row: 1;
+}
+.promocode-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 22px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.promocode-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.promocode-form input {
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.promocode-form .form-message {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.promocode-card > div {
+  display: grid;
+  gap: 5px;
+}
+.promocode-card > div span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.promocode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.promocode-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: #2f7d32;
+}
 .creator-role-badge {
   display: inline-flex;
   width: fit-content;
@@ -1631,5 +1714,10 @@ h2, h3, p { margin-top: 0; }
   .analytics-grid { grid-template-columns: 1fr; }
   .analytics-top { grid-column: auto; }
   .admin-user { grid-template-columns: 1fr; }
+  .admin-change-card,
+  .promocode-card { grid-template-columns: 1fr; }
+  .admin-change-card .button { grid-column: 1; grid-row: auto; }
+  .promocode-form { grid-template-columns: 1fr; }
+  .promocode-form .form-message { grid-column: 1; }
   .zoosvit-toast { right: 12px; bottom: 12px; left: 12px; max-width: none; }
 }
