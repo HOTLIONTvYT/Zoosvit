@@ -467,6 +467,55 @@ h2, h3, p { margin-top: 0; }
   cursor: pointer;
 }
 
+.admin-pin-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(38,55,70,.62);
+}
+.admin-pin-dialog {
+  position: relative;
+  width: min(390px, 100%);
+  padding: 24px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 55px rgba(38,55,70,.28);
+}
+.admin-pin-dialog h2 { margin-bottom: 8px; }
+.admin-pin-dialog p { margin: 0 0 16px; color: var(--muted); }
+.admin-pin-dialog label {
+  display: grid;
+  gap: 7px;
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 700;
+}
+.admin-pin-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 22px;
+  letter-spacing: .18em;
+  text-align: center;
+}
+.admin-pin-dialog .button { width: 100%; margin-top: 14px; }
+.admin-pin-error { margin: 12px 0 0; }
+.admin-pin-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 25px;
+  cursor: pointer;
+}
+
 .catalog-products { min-width: 0; }
 .catalog-meta { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 2px; }
 .catalog-meta p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -1150,6 +1199,14 @@ h2, h3, p { margin-top: 0; }
 .auth-form input:focus,
 .form-grid input:focus,
 .form-grid select:focus { border-color: #2f7d32; outline: 3px solid rgba(47,125,50,.12); }
+.forgot-password-link {
+  justify-self: start;
+  color: #2f7d32;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .form-message {
   margin: 10px 0 0;
   color: #2f7d32;

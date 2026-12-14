@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Кабінет — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=86">
+  <link rel="stylesheet" href="style.css?v=89">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -49,8 +49,19 @@
         <form id="loginForm" data-auth-form="login" class="auth-form">
           <label>Email<input name="email" type="email" autocomplete="email" required></label>
           <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+          <a class="forgot-password-link" id="forgotPasswordLink" href="#reset-password">Забули пароль?</a>
           <button class="button button-green" type="submit">Увійти</button>
           <p class="form-message" id="loginMessage" aria-live="polite"></p>
+        </form>
+        <form id="resetPasswordForm" class="auth-form" hidden>
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <button class="button button-green" type="submit">Надіслати лист для відновлення</button>
+          <p class="form-message" id="resetPasswordMessage" aria-live="polite"></p>
+        </form>
+        <form id="newPasswordForm" class="auth-form" hidden>
+          <label>Новий пароль<input name="password" type="password" minlength="6" autocomplete="new-password" required></label>
+          <button class="button button-green" type="submit">Зберегти новий пароль</button>
+          <p class="form-message" id="newPasswordMessage" aria-live="polite"></p>
         </form>
         <form id="registerForm" data-auth-form="register" class="auth-form" novalidate hidden>
           <label>Ім’я<input name="name" type="text" autocomplete="name" required></label>
@@ -101,6 +112,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=87"></script>
+  <script src="script.js?v=89"></script>
 </body>
 </html>

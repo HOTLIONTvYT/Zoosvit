@@ -180,6 +180,73 @@ async function loadProductOverrides() {
   return productOverridesLoadPromise;
 }
 
+function requestAdminPin(client, onCancel) {
+  if (sessionStorage.getItem("zoosvit_pin_verified") === "true") {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    let failedAttempts = 0;
+    const modal = document.createElement("div");
+    modal.id = "adminPinModal";
+    modal.className = "admin-pin-modal";
+    modal.innerHTML = `
+      <div class="admin-pin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminPinTitle">
+        <button type="button" class="admin-pin-close" aria-label="Закрити">×</button>
+        <h2 id="adminPinTitle">Підтвердження адміністратора</h2>
+        <p>Введіть секретний 6-значний ПІН-код.</p>
+        <form id="adminPinForm">
+          <label>ПІН-код<input class="admin-pin-input" name="pin" type="password" maxlength="6" inputmode="numeric" autocomplete="off" required></label>
+          <p class="form-message admin-pin-error" id="adminPinError" aria-live="polite"></p>
+          <button class="button button-green" type="submit">Підтвердити</button>
+        </form>
+      </div>`;
+    document.body.append(modal);
+    const input = modal.querySelector('[name="pin"]');
+    const message = modal.querySelector("#adminPinError");
+    const close = () => {
+      modal.remove();
+      resolve(false);
+      onCancel?.();
+    };
+    modal.querySelector(".admin-pin-close").addEventListener("click", close);
+    input.addEventListener("input", () => {
+      input.value = input.value.replace(/\D/g, "").slice(0, 6);
+    });
+    modal.querySelector("#adminPinForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const pin = input.value;
+      try {
+        const { data, error } = await client.rpc("verify_admin_pin", { input_pin: pin });
+        if (error) throw error;
+        if (data === true) {
+          sessionStorage.setItem("zoosvit_pin_verified", "true");
+          modal.remove();
+          resolve(true);
+          return;
+        }
+      } catch (error) {
+        console.error("Не вдалося перевірити ПІН-код:", error);
+      }
+      failedAttempts += 1;
+      if (failedAttempts >= 3) {
+        modal.remove();
+        try {
+          await client.auth.signOut();
+        } finally {
+          sessionStorage.clear();
+          window.location.replace("index.html");
+        }
+        resolve(false);
+        return;
+      }
+      message.textContent = `Невірний ПІН-код. Залишилось спроб: ${3 - failedAttempts}`;
+      message.className = "form-message error admin-pin-error";
+      input.select();
+    });
+    input.focus();
+  });
+}
+
 function openProductEditorModal(product, onSaved) {
   const existing = document.getElementById("productEditorModal");
   existing?.remove();
@@ -240,6 +307,7 @@ function openProductEditorModal(product, onSaved) {
     } catch (error) {
       showError(message, error);
     }
+
   });
 }
 
@@ -335,7 +403,10 @@ function createCatalogProductCard(product, onSaved) {
       editButton.className = "product-edit-button";
       editButton.textContent = "✏️";
       editButton.setAttribute("aria-label", `Редагувати товар ${product.title}`);
-      editButton.addEventListener("click", () => openProductEditorModal(product, onSaved));
+      editButton.addEventListener("click", async () => {
+        const verified = await requestAdminPin(supabaseClient);
+        if (verified) openProductEditorModal(product, onSaved);
+      });
       card.appendChild(editButton);
     }
     return card;
@@ -765,6 +836,9 @@ async function getSupabaseClient() {
     }
   });
   supabaseClient.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") {
+      document.dispatchEvent(new Event("zoosvit-password-recovery"));
+    }
     if (event !== "TOKEN_REFRESHED") return;
     window.setTimeout(() => {
       refreshAuthState().catch((error) => {
@@ -1145,8 +1219,28 @@ function initAccountPage() {
   const customerOrdersMessage = document.getElementById("customerOrdersMessage");
   const tabs = Array.from(document.querySelectorAll("[data-auth-tab]"));
   const forms = Array.from(document.querySelectorAll("[data-auth-form]"));
+  const authTabs = accountPage.querySelector(".auth-tabs");
+  const resetPasswordForm = document.getElementById("resetPasswordForm");
+  const newPasswordForm = document.getElementById("newPasswordForm");
+
+  function showResetPasswordForm() {
+    authTabs.hidden = true;
+    forms.forEach((form) => { form.hidden = true; });
+    newPasswordForm.hidden = true;
+    resetPasswordForm.hidden = false;
+  }
+
+  function showNewPasswordForm() {
+    authTabs.hidden = true;
+    forms.forEach((form) => { form.hidden = true; });
+    resetPasswordForm.hidden = true;
+    newPasswordForm.hidden = false;
+  }
 
   function setAuthTab(mode) {
+    authTabs.hidden = false;
+    resetPasswordForm.hidden = true;
+    newPasswordForm.hidden = true;
     tabs.forEach((tab) => {
       const isActive = tab.dataset.authTab === mode;
       tab.classList.toggle("active", isActive);
@@ -1158,6 +1252,11 @@ function initAccountPage() {
   }
 
   tabs.forEach((tab) => tab.addEventListener("click", () => setAuthTab(tab.dataset.authTab)));
+  document.getElementById("forgotPasswordLink")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    showResetPasswordForm();
+  });
+  document.addEventListener("zoosvit-password-recovery", showNewPasswordForm);
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
   setAuthTab(requestedTab === "register" ? "register" : "login");
   if (requestedTab === "register") {
@@ -1174,6 +1273,42 @@ function initAccountPage() {
       setMessage(message, "Вхід успішний", "success");
       renderAccountPanel();
       completePurchaseIntent();
+    } catch (error) {
+      showError(message, error);
+    }
+  });
+
+  resetPasswordForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const message = document.getElementById("resetPasswordMessage");
+    setMessage(message, "Надсилання листа...", "pending");
+    try {
+      const client = await getSupabaseClient();
+      if (!client) throw new Error("Налаштуйте SUPABASE_URL і SUPABASE_KEY у script.js");
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(form.email.value.trim(), {
+        redirectTo: "https://github.io"
+      });
+      if (error) throw error;
+      setMessage(message, "Інструкцію для відновлення пароля надіслано на вашу пошту. Перевірте папку Вхідні або Спам.", "success");
+    } catch (error) {
+      showError(message, error);
+    }
+  });
+
+  newPasswordForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const message = document.getElementById("newPasswordMessage");
+    setMessage(message, "Збереження пароля...", "pending");
+    try {
+      const client = await getSupabaseClient();
+      if (!client) throw new Error("Налаштуйте SUPABASE_URL і SUPABASE_KEY у script.js");
+      const { error } = await supabaseClient.auth.updateUser({
+        password: form.password.value
+      });
+      if (error) throw error;
+      window.location.replace("account.html");
     } catch (error) {
       showError(message, error);
     }
@@ -1653,6 +1788,10 @@ async function initAdminPage() {
   if (role !== "sysadmin" && role !== "manager") {
     window.location.replace("account.html");
     return;
+  }
+  if (role === "sysadmin") {
+    const pinVerified = await requestAdminPin(client, () => window.location.replace("account.html"));
+    if (!pinVerified) return;
   }
   if (role === "manager") {
     document.querySelectorAll("[data-sysadmin-only]").forEach((button) => {
