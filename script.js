@@ -1,6 +1,7 @@
 // Вставте URL і anon/public key проєкту Supabase:
 const SUPABASE_URL = "https://gcqvtbngolqsmclrscyw.supabase.co";
 const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
+let supabaseClient = null;
 
 const menuBtn = document.getElementById("menuBtn");
 const navLinks = document.getElementById("navLinks");
@@ -34237,7 +34238,6 @@ if (productDetail) {
 const ZOOSVIT_CART_KEY = "zoosvit-cart";
 const ZOOSVIT_AUTH_MODE_KEY = "zoosvit-auth-mode";
 const ZOOSVIT_LOCAL_ORDERS_KEY = "zoosvit-local-orders";
-let supabaseClient = null;
 let supabaseLoadPromise = null;
 
 function getStoredCart() {
