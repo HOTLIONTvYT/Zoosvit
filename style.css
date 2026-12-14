@@ -1038,26 +1038,16 @@ h2, h3, p { margin-top: 0; }
   color: #246728;
   font-size: 13px;
 }
-.card-payment {
-  margin-top: 18px;
-  padding: 18px;
-  border-radius: 12px;
-  background: #f4f6f7;
+.payment-hint {
+  margin: 12px 0 0;
+  padding: 14px;
+  border: 1px solid #bad8c1;
+  border-radius: 10px;
+  background: #edf7ee;
+  color: #246728;
+  font-size: 13px;
+  line-height: 1.55;
 }
-.credit-card {
-  min-height: 150px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  margin-bottom: 18px;
-  padding: 20px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #263746, #4f758f);
-  color: #fff;
-  box-shadow: 0 12px 24px rgba(38,55,70,.18);
-}
-.credit-card strong { font-size: 21px; letter-spacing: .08em; }
-.credit-card small { letter-spacing: .08em; }
 .checkout-submit { width: 100%; margin-top: 22px; }
 .developer-test-mode {
   display: grid;
@@ -1138,7 +1128,29 @@ h2, h3, p { margin-top: 0; }
 .admin-user > div { display: grid; gap: 5px; }
 .admin-user span { color: var(--muted); font-size: 12px; }
 .admin-user label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
-.admin-user select { min-height: 40px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; }
+.admin-user select {
+  min-height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: #1f2c33;
+}
+.admin-user select option { color: #1f2c33; }
+.creator-role-badge {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 38px;
+  align-items: center;
+  padding: 8px 13px;
+  border: 1px solid #d5b15c;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #fff1b8, #5b2b83);
+  color: #3b2352;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 5px 14px rgba(91,43,131,.16);
+}
 .test-order-marker { color: #b45309; font-weight: 700; }
 .admin-order {
   display: grid;

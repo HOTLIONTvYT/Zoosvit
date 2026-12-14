@@ -34239,6 +34239,11 @@ if (productDetail) {
 const ZOOSVIT_CART_KEY = "zoosvit-cart";
 const ZOOSVIT_AUTH_MODE_KEY = "zoosvit-auth-mode";
 const ZOOSVIT_LOCAL_ORDERS_KEY = "zoosvit-local-orders";
+const ZOOSVIT_CREATOR_EMAIL = "maxbook212010@ukr.net";
+
+function isCreatorEmail(email) {
+  return String(email || "").trim().toLowerCase() === ZOOSVIT_CREATOR_EMAIL;
+}
 
 function getStoredCart() {
   try {
@@ -34361,7 +34366,8 @@ async function refreshAuthState() {
     return null;
   }
   const profile = await fetchProfile(client, session.user);
-  if (profile.role === "banned") {
+  const isCreator = isCreatorEmail(session.user.email);
+  if (profile.role === "banned" && !isCreator) {
     await client.auth.signOut();
     authState = null;
     updateHeaderActions();
@@ -34372,7 +34378,9 @@ async function refreshAuthState() {
     user: session.user,
     profile: {
       ...profile,
-      role: ["sysadmin", "manager", "banned", "user"].includes(profile.role) ? profile.role : "user"
+      role: isCreator
+        ? "sysadmin"
+        : (["sysadmin", "manager", "banned", "user"].includes(profile.role) ? profile.role : "user")
     }
   };
   updateHeaderActions();
@@ -34458,11 +34466,11 @@ async function signIn(email, password) {
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   const profile = await fetchProfile(client, data.user);
-  if (profile.role === "banned") {
+  if (profile.role === "banned" && !isCreatorEmail(data.user.email)) {
     await client.auth.signOut();
     throw new Error("Ваш акаунт заблоковано");
   }
-  if (profile.role === "sysadmin") {
+  if (profile.role === "sysadmin" || isCreatorEmail(data.user.email)) {
     await setAuthMode("sysadmin");
   } else {
     await setAuthMode("session");
@@ -34583,7 +34591,7 @@ async function initCheckoutPage() {
   const totalElement = document.getElementById("checkoutTotal");
   const deliveryDetails = document.getElementById("novaPostaDetails");
   const pickupDetails = document.getElementById("selfPickupDetails");
-  const cardDetails = document.getElementById("cardDetails");
+  const onlinePaymentHint = document.getElementById("onlinePaymentHint");
   const developerTestMode = document.getElementById("developerTestMode");
   const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
@@ -34654,10 +34662,7 @@ async function initCheckoutPage() {
 
   function updatePayment() {
     const method = getField("paymentMethod").value;
-    cardDetails.hidden = method !== "card";
-    cardDetails.querySelectorAll("input").forEach((input) => {
-      input.required = method === "card";
-    });
+    onlinePaymentHint.hidden = method !== "card";
   }
 
   getField("deliveryMethod").forEach((radio) => radio.addEventListener("change", updateDelivery));
@@ -34690,16 +34695,11 @@ async function initCheckoutPage() {
       payment_method: getField("paymentMethod").value,
       status: "new"
     };
-    const client = await getSupabaseClient();
     try {
-      if (client) {
-        const { error } = await client.from("orders").insert([order]);
-        if (error) throw error;
-      } else {
-        const localOrders = JSON.parse(localStorage.getItem(ZOOSVIT_LOCAL_ORDERS_KEY) || "[]");
-        localOrders.push({ id: `local-${Date.now()}`, created_at: new Date().toISOString(), ...order });
-        localStorage.setItem(ZOOSVIT_LOCAL_ORDERS_KEY, JSON.stringify(localOrders));
-      }
+      const client = await getSupabaseClient();
+      if (!client) throw new Error("Налаштуйте Supabase, щоб зберегти замовлення");
+      const { error } = await client.from("orders").insert([order]);
+      if (error) throw error;
       saveCart([]);
       renderCart();
       document.getElementById("checkoutSuccess").hidden = false;
@@ -34708,17 +34708,6 @@ async function initCheckoutPage() {
       document.getElementById("checkoutError").textContent = error.message;
       document.getElementById("checkoutError").hidden = false;
     }
-  });
-
-  const cardNumber = document.getElementById("cardNumber");
-  cardNumber?.addEventListener("input", () => {
-    cardNumber.value = cardNumber.value.replace(/\D/g, "").slice(0, 16).replace(/(.{4})/g, "$1 ").trim();
-    document.getElementById("cardPreview").textContent = cardNumber.value || "•••• •••• •••• ••••";
-  });
-  document.getElementById("cardExpiry")?.addEventListener("input", (event) => {
-    const digits = event.target.value.replace(/\D/g, "").slice(0, 4);
-    event.target.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
-    document.querySelector("#cardPreview + small b").textContent = event.target.value || "MM/YY";
   });
 
   getSupabaseClient().then(() => refreshAuthState()).then(() => {
@@ -34833,27 +34822,32 @@ async function initAdminPage() {
       (data || []).forEach((profile) => {
         const card = document.createElement("article");
         card.className = "admin-user";
+        const isCreator = isCreatorEmail(profile.email);
         card.innerHTML = `
           <div><strong>${profile.full_name || profile.email || "Користувач"}</strong><span>${profile.email || ""} · ${profile.phone || ""}</span></div>
-          <label>Роль
-            <select data-role>
-              <option value="user">Покупець</option>
-              <option value="manager">Менеджер</option>
-              <option value="banned">Заблокувати</option>
-            </select>
-          </label>`;
-        const select = card.querySelector("[data-role]");
-        select.value = profile.role || "user";
-        select.addEventListener("change", async () => {
-          try {
-            const { error } = await client.from("profiles").update({ role: select.value }).eq("id", profile.id);
-            if (error) throw error;
-            profile.role = select.value;
-          } catch (updateError) {
-            errorBox.textContent = updateError.message;
-            errorBox.hidden = false;
-          }
-        });
+          ${isCreator
+            ? '<div><span>Роль</span><strong class="creator-role-badge">👑 Творець / Головний сисадмін</strong></div>'
+            : `<label>Роль
+                <select data-role>
+                  <option value="user">Покупець</option>
+                  <option value="manager">Менеджер</option>
+                  <option value="banned">Заблокований</option>
+                </select>
+              </label>`}`;
+        if (!isCreator) {
+          const select = card.querySelector("[data-role]");
+          select.value = ["user", "manager", "banned"].includes(profile.role) ? profile.role : "user";
+          select.addEventListener("change", async () => {
+            try {
+              const { error } = await client.from("profiles").update({ role: select.value }).eq("id", profile.id);
+              if (error) throw error;
+              profile.role = select.value;
+            } catch (updateError) {
+              errorBox.textContent = updateError.message;
+              errorBox.hidden = false;
+            }
+          });
+        }
         users.append(card);
       });
       if (!data?.length) users.innerHTML = '<p class="empty-admin">Користувачів немає.</p>';

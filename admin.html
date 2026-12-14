@@ -32,11 +32,11 @@
       <div class="admin-tabs" role="tablist">
         <button type="button" class="active" data-admin-tab="orders">Замовлення</button>
         <button type="button" data-admin-tab="analytics" data-sysadmin-only>Аналітика</button>
-        <button type="button" data-admin-tab="users" data-sysadmin-only>Користувачі та ролі</button>
+        <button type="button" data-admin-tab="users" data-sysadmin-only aria-controls="adminUsers">Користувачі та ролі</button>
       </div>
       <div id="adminOrders" data-admin-panel="orders"></div>
       <div id="adminAnalytics" data-admin-panel="analytics" hidden></div>
-      <div id="adminUsers" data-admin-panel="users" hidden></div>
+      <div id="adminUsers" data-admin-panel="users" role="tabpanel" hidden></div>
     </section>
   </main>
   <footer class="site-footer">
@@ -47,6 +47,6 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=62"></script>
+  <script src="script.js?v=63"></script>
 </body>
 </html>

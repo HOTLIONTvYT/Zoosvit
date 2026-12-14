@@ -28,14 +28,14 @@
     </section>
     <section class="container checkout-layout">
       <div class="checkout-card">
-        <h2>Товари</h2>
+        <h2>Ваше замовлення</h2>
         <label class="developer-test-mode" id="developerTestMode" hidden>
           <input type="checkbox" name="developerTestMode">
-          Режим розробника: Тестове замовлення (0 грн)
+          Тестове замовлення (0 грн)
         </label>
         <div id="checkoutItems"></div>
         <div class="checkout-empty" id="checkoutEmpty" hidden>Кошик порожній. <a href="index.html">Перейти до каталогу</a></div>
-        <div class="checkout-total"><span>Загальна сума</span><strong id="checkoutTotal">0 грн</strong></div>
+        <div class="checkout-total"><span>Сума до сплати</span><strong id="checkoutTotal">0 грн</strong></div>
       </div>
       <form class="checkout-card checkout-form" id="checkoutForm">
         <h2>Дані отримувача</h2>
@@ -57,28 +57,17 @@
         <div id="selfPickupDetails" class="pickup-info" hidden>Самовивіз із магазину. Адресу уточнить менеджер.</div>
         <fieldset class="choice-group">
           <legend>Оплата</legend>
-          <label><input type="radio" name="paymentMethod" value="card" checked>Оплата карткою онлайн</label>
           <label><input type="radio" name="paymentMethod" value="cod">Оплата при отриманні (Накладений платіж)</label>
+          <label><input type="radio" name="paymentMethod" value="card" checked>Оплата карткою онлайн / Переказ на рахунок</label>
         </fieldset>
-        <div class="card-payment" id="cardDetails">
-          <div class="credit-card">
-            <span>ZooSvit Pay</span>
-            <strong id="cardPreview">•••• •••• •••• ••••</strong>
-            <small>ДІЄ ДО <b>MM/YY</b></small>
-          </div>
-          <div class="form-grid">
-            <label class="full-width">Номер картки<input id="cardNumber" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" required></label>
-            <label>Термін дії<input id="cardExpiry" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" required></label>
-            <label>CVV<input type="password" inputmode="numeric" maxlength="3" autocomplete="cc-csc" placeholder="•••" required></label>
-          </div>
-        </div>
+        <p class="payment-hint" id="onlinePaymentHint">Після підтвердження замовлення ми надішлемо вам посилання на безпечну оплату Monobank / LiqPay у Telegram або SMS.</p>
         <button class="button button-green checkout-submit" type="submit">Підтвердити замовлення</button>
         <p class="form-message" id="checkoutError" hidden></p>
       </form>
       <div class="checkout-card checkout-success" id="checkoutSuccess" hidden>
         <span class="success-icon">✓</span>
         <h2>Дякуємо!</h2>
-        <p>Ваше замовлення прийнято. Менеджер зв’яжеться з вами для підтвердження.</p>
+        <p>Ваше замовлення успішно оформлено. Менеджер зв’яжеться з вами для підтвердження.</p>
         <a class="button button-green" href="index.html">Повернутися до каталогу</a>
       </div>
     </section>
@@ -91,6 +80,6 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=62"></script>
+  <script src="script.js?v=63"></script>
 </body>
 </html>
