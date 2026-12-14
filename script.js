@@ -34900,6 +34900,68 @@ async function initCheckoutPage() {
     onlinePaymentHint.hidden = method !== "card";
   }
 
+  function escapeTelegramHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function buildOrderTelegramMessage(order) {
+    const paymentNames = {
+      cod: "Оплата при отриманні (Накладений платіж)",
+      card: "Оплата на рахунок ФОП (IBAN / картка-ключ)"
+    };
+    const deliveryTypeNames = {
+      department: "відділення",
+      postomat: "поштомат",
+      courier: "кур’єр"
+    };
+    const deliveryInfo = order.delivery_method === "nova-posta"
+      ? `Нова Пошта — ${order.delivery_details.city}, ${deliveryTypeNames[order.delivery_details.type] || order.delivery_details.type}, ${order.delivery_details.branch}`
+      : "Самовивіз";
+    const productLines = order.items.map((item) => {
+      const quantity = Number(item.quantity || 0);
+      const price = Number(item.price || 0);
+      return `• ${escapeTelegramHtml(item.title)} — ${quantity} × ${price} грн = ${quantity * price} грн`;
+    }).join("\n");
+    return [
+      "🐾 <b>Нове замовлення ZooSvit!</b>",
+      `👤 <b>Клієнт:</b> ${escapeTelegramHtml(order.customer_name)}`,
+      `📞 <b>Телефон:</b> ${escapeTelegramHtml(order.customer_phone)}`,
+      `🚚 <b>Доставка:</b> ${escapeTelegramHtml(deliveryInfo)}`,
+      `💳 <b>Оплата:</b> ${escapeTelegramHtml(paymentNames[order.payment_method] || order.payment_method)}`,
+      "🛒 <b>Товари:</b>",
+      productLines,
+      `💰 <b>Сума до сплати:</b> ${Number(order.total_price || 0)} грн`
+    ].join("\n");
+  }
+
+  async function sendTelegramOrderNotification(client, order) {
+    const { data: settings, error } = await client
+      .from("bot_settings")
+      .select("tg_url,chat_id")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!settings?.tg_url || settings.chat_id == null) {
+      throw new Error("Налаштування Telegram не знайдено");
+    }
+    const response = await fetch(settings.tg_url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: settings.chat_id,
+        text: buildOrderTelegramMessage(order),
+        parse_mode: "HTML"
+      })
+    });
+    if (!response.ok) {
+      throw new Error(`Telegram API повернув статус ${response.status}`);
+    }
+  }
+
   getField("deliveryMethod").forEach((radio) => radio.addEventListener("change", updateDelivery));
   getField("paymentMethod").forEach((radio) => radio.addEventListener("change", updatePayment));
   form.addEventListener("submit", async (event) => {
@@ -34935,6 +34997,11 @@ async function initCheckoutPage() {
       if (!client) throw new Error("Налаштуйте Supabase, щоб зберегти замовлення");
       const { error } = await client.from("orders").insert([order]);
       if (error) throw error;
+      try {
+        await sendTelegramOrderNotification(client, order);
+      } catch (notificationError) {
+        console.error("Не вдалося відправити сповіщення в Telegram:", notificationError);
+      }
       saveCart([]);
       renderCart();
       document.getElementById("checkoutSuccess").hidden = false;
