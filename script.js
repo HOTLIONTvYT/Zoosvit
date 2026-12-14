@@ -33856,11 +33856,37 @@ const brandNames = {
   boehringer: "Boehringer Ingelheim",
   viyo: "Viyo"
 };
+let productOverrides = new Map();
+
+function applyProductOverrides(overrides) {
+  productOverrides = new Map(overrides.map((override) => [String(override.product_id), override]));
+  products.forEach((product) => {
+    if (product.defaultPrice === undefined) product.defaultPrice = product.price;
+    if (product.defaultInStock === undefined) product.defaultInStock = product.inStock;
+    const override = productOverrides.get(String(product.id));
+    if (!override) return;
+    product.price = override.custom_price != null ? Number(override.custom_price) : product.defaultPrice;
+    product.inStock = override.in_stock != null ? Boolean(override.in_stock) : product.defaultInStock;
+    product.isHidden = Boolean(override.is_hidden);
+  });
+}
+
+async function loadProductOverrides() {
+  try {
+    const client = await getSupabaseClient();
+    if (!client) return;
+    const { data, error } = await client.from("product_overrides").select("*");
+    if (error) throw error;
+    applyProductOverrides(data || []);
+  } catch (error) {
+    console.error("Не вдалося завантажити product_overrides:", error);
+  }
+}
+
 const productGrid = document.getElementById("productGrid");
 let authState = null;
 
 if (productGrid) {
-  let productOverrides = new Map();
   const searchInput = document.getElementById("productSearch");
   const typeInputs = Array.from(document.querySelectorAll('input[name="productType"]'));
   const audienceInputs = Array.from(document.querySelectorAll('input[name="audience"]'));
@@ -33873,31 +33899,6 @@ if (productGrid) {
   const emptyTitle = document.getElementById("emptyTitle");
   const emptyMessage = document.getElementById("emptyMessage");
   const resultsLabel = document.getElementById("resultsLabel");
-
-  function applyProductOverrides(overrides) {
-    productOverrides = new Map(overrides.map((override) => [String(override.product_id), override]));
-    products.forEach((product) => {
-      if (product.defaultPrice === undefined) product.defaultPrice = product.price;
-      if (product.defaultInStock === undefined) product.defaultInStock = product.inStock;
-      const override = productOverrides.get(String(product.id));
-      if (!override) return;
-      product.price = override.custom_price != null ? Number(override.custom_price) : product.defaultPrice;
-      product.inStock = override.in_stock != null ? Boolean(override.in_stock) : product.defaultInStock;
-      product.isHidden = Boolean(override.is_hidden);
-    });
-  }
-
-  async function loadProductOverrides() {
-    try {
-      const client = await getSupabaseClient();
-      if (!client) return;
-      const { data, error } = await client.from("product_overrides").select("*");
-      if (error) throw error;
-      applyProductOverrides(data || []);
-    } catch (error) {
-      console.error("Не вдалося завантажити product_overrides:", error);
-    }
-  }
 
   function openProductEditor(product) {
     const existing = document.getElementById("productEditorModal");
@@ -34109,7 +34110,6 @@ if (productGrid) {
   });
 
   updatePriceOutput();
-  renderProducts();
   loadProductOverrides().then(() => {
     renderProducts();
     return refreshAuthState();
@@ -34121,8 +34121,9 @@ if (productGrid) {
 const productDetail = document.getElementById("productDetail");
 
 if (productDetail) {
+  loadProductOverrides().then(() => {
   const productId = new URLSearchParams(window.location.search).get("id");
-  const product = products.find((item) => item.id === productId);
+  const product = products.find((item) => String(item.id) === String(productId));
   const productTitle = document.getElementById("productTitle");
   const productPrice = document.getElementById("productPrice");
   const productDescription = document.getElementById("productDescription");
@@ -34230,6 +34231,7 @@ if (productDetail) {
     });
     document.title = `${product.title} — ZooSvit`;
   }
+  });
 }
 
 const ZOOSVIT_CART_KEY = "zoosvit-cart";
@@ -34571,9 +34573,10 @@ function initAccountPage() {
   });
 }
 
-function initCheckoutPage() {
+async function initCheckoutPage() {
   const checkoutPage = document.getElementById("checkoutPage");
   if (!checkoutPage) return;
+  await loadProductOverrides();
   const itemsContainer = document.getElementById("checkoutItems");
   const empty = document.getElementById("checkoutEmpty");
   const form = document.getElementById("checkoutForm");
