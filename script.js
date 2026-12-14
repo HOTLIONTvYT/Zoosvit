@@ -4,18 +4,69 @@ const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
 let supabaseClient = null;
 let supabaseLoadPromise = null;
 const UA_PHONE_ERROR = "Введіть реальний український номер телефону (9 цифр після +380)";
+const REAL_EMAIL_ERROR = "Введіть реальну електронну пошту (наприклад, gmail.com або ukr.net)";
+const BLOCKED_EMAIL_DOMAINS = new Set([
+  "test.com",
+  "example.com",
+  "mailinator.com",
+  "temp-mail.org",
+  "10minutemail.com",
+  "yopmail.com",
+  "guerrillamail.com",
+  "fake.com",
+  "qwerty.com",
+  "asdf.com"
+]);
+const EMAIL_DOMAIN_TYPOS = {
+  "gmal.com": "gmail.com",
+  "gmial.com": "gmail.com",
+  "gmai.com": "gmail.com",
+  "gmail.con": "gmail.com",
+  "gmail.co": "gmail.com",
+  "ukr.nt": "ukr.net",
+  "ukr.ne": "ukr.net",
+  "ukr.nrt": "ukr.net"
+};
+
+function normalizeEmailTypos(email) {
+  const normalized = String(email ?? "").trim().toLowerCase();
+  const atIndex = normalized.lastIndexOf("@");
+  if (atIndex < 1) return normalized;
+  const local = normalized.slice(0, atIndex);
+  const domain = normalized.slice(atIndex + 1);
+  return `${local}@${EMAIL_DOMAIN_TYPOS[domain] || domain}`;
+}
+
+function isValidRealEmail(email) {
+  const normalized = normalizeEmailTypos(email);
+  const match = normalized.match(/^([^@\s]+)@([^@\s]+)$/);
+  if (!match) return false;
+  const [, local, domain] = match;
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(local)) return false;
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain)) return false;
+  if (BLOCKED_EMAIL_DOMAINS.has(domain)) return false;
+  return !/^(?:test|123|qwe|asd)(?:[0-9._-]*)$/i.test(local);
+}
+
+function validateRealEmailInput(input) {
+  input.value = normalizeEmailTypos(input.value);
+  return isValidRealEmail(input.value);
+}
 
 function isValidUaPhone(phone) {
   const normalizedPhone = String(phone ?? "").replace(/[\s()-]/g, "").replace(/^\+/, "");
-  if (!/^380(?:50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/.test(normalizedPhone)) {
+  const normalizedWithLeadingZero = normalizedPhone.replace(/^3800(?=39)/, "380");
+  if (!/^380(?:39|50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/.test(normalizedWithLeadingZero)) {
     return false;
   }
-  return !/^(\d)\1{6}$/.test(normalizedPhone.slice(5));
+  return !/^(\d)\1{6}$/.test(normalizedWithLeadingZero.slice(5));
 }
 
 function extractUaPhoneDigits(value) {
   let digits = String(value ?? "").replace(/\D/g, "");
-  if (digits.startsWith("380")) digits = digits.slice(3);
+  if (digits.startsWith("380039")) digits = digits.slice(4);
+  else if (digits.startsWith("380")) digits = digits.slice(3);
   else if (digits.startsWith("0")) digits = digits.slice(1);
   return digits.slice(0, 9);
 }
@@ -57,6 +108,14 @@ function initPhoneMasks() {
     });
     input.addEventListener("input", () => {
       input.value = formatUaPhone(input.value) || prefix;
+    });
+  });
+}
+
+function initEmailNormalization() {
+  document.querySelectorAll('input[type="email"]').forEach((input) => {
+    input.addEventListener("blur", () => {
+      input.value = normalizeEmailTypos(input.value);
     });
   });
 }
@@ -1244,6 +1303,14 @@ function initAccountPage() {
     const message = document.getElementById("loginMessage");
     setMessage(message, "Вхід...", "pending");
     try {
+      if (!validateRealEmailInput(form.email)) {
+        setMessage(message, REAL_EMAIL_ERROR, "error");
+        return;
+      }
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
       await signIn(form.email.value.trim(), form.password.value);
       setMessage(message, "Вхід успішний", "success");
       renderAccountPanel();
@@ -1259,6 +1326,14 @@ function initAccountPage() {
     const message = document.getElementById("resetPasswordMessage");
     setMessage(message, "Надсилання листа...", "pending");
     try {
+      if (!validateRealEmailInput(form.email)) {
+        setMessage(message, REAL_EMAIL_ERROR, "error");
+        return;
+      }
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
       const client = await getSupabaseClient();
       if (!client) throw new Error("Налаштуйте SUPABASE_URL і SUPABASE_KEY у script.js");
       const { error } = await supabaseClient.auth.resetPasswordForEmail(form.email.value.trim(), {
@@ -1295,6 +1370,10 @@ function initAccountPage() {
     const message = document.getElementById("registerMessage");
     setMessage(message, "Реєстрація...", "pending");
     try {
+      if (!validateRealEmailInput(form.email)) {
+        setMessage(message, REAL_EMAIL_ERROR, "error");
+        return;
+      }
       if (!isValidUaPhone(form.phone.value)) {
         setMessage(message, UA_PHONE_ERROR, "error");
         return;
@@ -1674,6 +1753,13 @@ async function initCheckoutPage() {
     event.preventDefault();
     const phone = getField("phone").value;
     const checkoutError = document.getElementById("checkoutError");
+    const emailInput = getField("email");
+    if (!validateRealEmailInput(emailInput)) {
+      checkoutError.textContent = REAL_EMAIL_ERROR;
+      checkoutError.className = "form-message error";
+      checkoutError.hidden = false;
+      return;
+    }
     if (!isValidUaPhone(phone)) {
       checkoutError.textContent = UA_PHONE_ERROR;
       checkoutError.className = "form-message error";
@@ -2254,6 +2340,7 @@ function initMobileBottomBar() {
 function initZooSvitShop() {
   initMobileBottomBar();
   initPhoneMasks();
+  initEmailNormalization();
   initHeaderActions();
   initHeaderSearch();
   initCatalogMenu();
