@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#173f35">
   <title>Товар — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=81">
+  <link rel="stylesheet" href="style.css?v=83">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -55,6 +55,11 @@
             <p class="product-stock" id="productStock" aria-live="polite"></p>
           </div>
           <button class="button" id="productBuyButton" type="button" disabled>Купити</button>
+          <section class="delivery-info-card" aria-label="Доставка та оплата">
+            <div><span aria-hidden="true">🚚</span><p><strong>Доставка</strong>Новою Поштою та Укрпоштою по Україні</p></div>
+            <div><span aria-hidden="true">💳</span><p><strong>Оплата</strong>На рахунок ФОП або при отриманні</p></div>
+            <div><span aria-hidden="true">🛡️</span><p><strong>Гарантія</strong>Свіжі терміни придатності</p></div>
+          </section>
         </article>
 
         <section class="characteristics" aria-labelledby="characteristicsTitle">
@@ -67,6 +72,10 @@
       <h1>Товар не знайдено</h1>
       <p><a href="index.html">Повернутися до каталогу</a></p>
     </div>
+    <section class="container related-products" id="relatedProducts" aria-labelledby="relatedProductsTitle" hidden>
+      <h2 id="relatedProductsTitle">Схожі товари</h2>
+      <div class="product-grid related-products-grid" id="relatedProductsGrid"></div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -88,6 +97,7 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=81"></script>
+  <script src="products.js?v=83"></script>
+  <script src="script.js?v=83"></script>
 </body>
 </html>
