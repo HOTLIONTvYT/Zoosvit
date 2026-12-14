@@ -757,6 +757,39 @@ async function cancelOrderInSupabase(orderId) {
   return data === true;
 }
 
+async function sendTelegramBotMessage(client, text) {
+  const { data: settings, error } = await client
+    .from("bot_settings")
+    .select("tg_url,chat_id")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!settings?.tg_url || settings.chat_id == null) {
+    throw new Error("Налаштування Telegram не знайдено");
+  }
+  const response = await fetch(settings.tg_url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: settings.chat_id,
+      text,
+      parse_mode: "HTML"
+    })
+  });
+  if (!response.ok) {
+    throw new Error(`Telegram API повернув статус ${response.status}`);
+  }
+}
+
+async function sendTelegramCancellationNotification(client, order) {
+  const text = [
+    `❌ ЗАМОВЛЕННЯ №${order.id} СКАСОВАНО КЛІЄНТОМ!`,
+    `👤 Клієнт: ${order.customer_name || ""}`,
+    `📞 Телефон: ${order.customer_phone || order.phone || ""}`
+  ].join("\n");
+  await sendTelegramBotMessage(client, text);
+}
+
 function confirmOrderCancellation() {
   return new Promise((resolve) => {
     const modal = document.createElement("div");
@@ -1466,7 +1499,7 @@ function initAccountPage() {
     return {
       new: "Нове",
       processing: "В роботі",
-      shipped: "В роботі",
+      shipped: "Відправлено",
       completed: "Виконано",
       cancelled: "Скасовано",
       "Скасовано": "Скасовано"
@@ -1495,23 +1528,97 @@ function initAccountPage() {
       orders.forEach((order) => {
         const card = document.createElement("article");
         card.className = "order-history-card";
+        const header = document.createElement("div");
+        header.className = "order-history-header";
+        const heading = document.createElement("strong");
+        heading.textContent = `Замовлення №${order.id}`;
         const date = document.createElement("span");
         date.className = "order-history-date";
         date.textContent = formatOrderDate(order.created_at);
-        const items = document.createElement("p");
-        items.textContent = (Array.isArray(order.items) ? order.items : [])
-          .map((item) => `${item.title || "Товар"} × ${item.quantity || 1}`)
-          .join(", ") || "Склад замовлення уточнюється";
-        const footer = document.createElement("div");
-        footer.className = "order-history-footer";
-        const total = document.createElement("strong");
-        total.textContent = `${new Intl.NumberFormat("uk-UA").format(Number(order.total_price || 0))} грн`;
         const status = document.createElement("span");
         const statusKey = normalizeOrderStatus(order.status) || "new";
         status.className = `order-status order-status-${statusKey}`;
         status.textContent = orderStatusName(order.status);
-        footer.append(total, status);
-        card.append(date, items, footer);
+        header.append(heading, date, status);
+
+        const itemsSection = document.createElement("div");
+        itemsSection.className = "order-history-section";
+        const itemsTitle = document.createElement("span");
+        itemsTitle.className = "order-history-section-title";
+        itemsTitle.textContent = "Склад замовлення";
+        const itemsList = document.createElement("div");
+        itemsList.className = "order-history-items";
+        const orderItems = Array.isArray(order.items) ? order.items : [];
+        if (orderItems.length) {
+          orderItems.forEach((item) => {
+            const quantity = Number(item.quantity || 1);
+            const price = Number(item.price || 0);
+            const row = document.createElement("div");
+            row.className = "order-history-item";
+            const title = document.createElement("span");
+            title.textContent = `${item.title || "Товар"} × ${quantity} шт.`;
+            const sum = document.createElement("strong");
+            sum.textContent = `${new Intl.NumberFormat("uk-UA").format(quantity * price)} грн`;
+            row.append(title, sum);
+            itemsList.append(row);
+          });
+        } else {
+          const emptyItems = document.createElement("p");
+          emptyItems.textContent = "Склад замовлення уточнюється";
+          itemsList.append(emptyItems);
+        }
+        itemsSection.append(itemsTitle, itemsList);
+
+        const details = document.createElement("div");
+        details.className = "order-history-details";
+        const delivery = document.createElement("div");
+        const deliveryTitle = document.createElement("span");
+        deliveryTitle.textContent = "Доставка";
+        const deliveryValue = document.createElement("strong");
+        deliveryValue.textContent = order.delivery_method === "self-pickup"
+          ? "Самовивіз (м. Харків)"
+          : `Нова Пошта: ${order.delivery_details?.city || ""}, ${order.delivery_details?.branch || ""}`;
+        delivery.append(deliveryTitle, deliveryValue);
+        details.append(delivery);
+        if (order.comment) {
+          const comment = document.createElement("div");
+          const commentTitle = document.createElement("span");
+          commentTitle.textContent = "Коментар";
+          const commentValue = document.createElement("strong");
+          commentValue.textContent = order.comment;
+          comment.append(commentTitle, commentValue);
+          details.append(comment);
+        }
+
+        const total = document.createElement("div");
+        total.className = "order-history-total";
+        const totalTitle = document.createElement("span");
+        totalTitle.textContent = "Разом до сплати";
+        const totalValue = document.createElement("strong");
+        totalValue.textContent = `${new Intl.NumberFormat("uk-UA").format(Number(order.total_price || 0))} грн`;
+        total.append(totalTitle, totalValue);
+
+        card.append(header, itemsSection, details, total);
+        if (statusKey === "new" && Number(order.total_price || 0) > 0) {
+          const paymentHint = document.createElement("div");
+          paymentHint.className = "order-history-payment";
+          paymentHint.innerHTML = `
+            <strong>Оплата на рахунок ФОП</strong>
+            <span>IBAN: UA000000000000000000000000000</span>
+            <span>Отримувач: ФОП [Вкажіть ПІБ ФОП]</span>`;
+          card.append(paymentHint);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "order-history-actions";
+        const contactMessage = `Доброго дня! Питання щодо замовлення №${order.id} на сайті ZooSvit`;
+        const contactLink = document.createElement("a");
+        contactLink.className = "order-contact-button";
+        contactLink.href = `https://t.me/zoosvit?text=${encodeURIComponent(contactMessage)}`;
+        contactLink.target = "_blank";
+        contactLink.rel = "noopener";
+        contactLink.textContent = "💬 Зв'язатися з адміном";
+        actions.append(contactLink);
         if (statusKey === "new") {
           const cancelButton = document.createElement("button");
           cancelButton.type = "button";
@@ -1524,6 +1631,11 @@ function initAccountPage() {
             try {
               const cancelled = await cancelOrderInSupabase(order.id);
               if (!cancelled) throw new Error("Не вдалося скасувати замовлення");
+              try {
+                await sendTelegramCancellationNotification(client, order);
+              } catch (notificationError) {
+                console.error("Не вдалося відправити повідомлення про скасування в Telegram:", notificationError);
+              }
               order.status = "Скасовано";
               status.className = "order-status order-status-cancelled";
               status.textContent = "Скасовано";
@@ -1535,8 +1647,9 @@ function initAccountPage() {
               showError(customerOrdersMessage, cancelError);
             }
           });
-          card.append(cancelButton);
+          actions.append(cancelButton);
         }
+        card.append(actions);
         customerOrdersList.append(card);
       });
     } catch (error) {
@@ -1682,6 +1795,7 @@ async function initCheckoutPage() {
   const pickupDetails = document.getElementById("selfPickupDetails");
   const developerTestMode = document.getElementById("developerTestMode");
   let createdOrderId = null;
+  let createdOrderDetails = null;
   const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
 
@@ -1790,27 +1904,7 @@ async function initCheckoutPage() {
   }
 
   async function sendTelegramOrderNotification(client, order) {
-    const { data: settings, error } = await client
-      .from("bot_settings")
-      .select("tg_url,chat_id")
-      .eq("id", 1)
-      .maybeSingle();
-    if (error) throw error;
-    if (!settings?.tg_url || settings.chat_id == null) {
-      throw new Error("Налаштування Telegram не знайдено");
-    }
-    const response = await fetch(settings.tg_url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: settings.chat_id,
-        text: buildOrderTelegramMessage(order),
-        parse_mode: "HTML"
-      })
-    });
-    if (!response.ok) {
-      throw new Error(`Telegram API повернув статус ${response.status}`);
-    }
+    await sendTelegramBotMessage(client, buildOrderTelegramMessage(order));
   }
 
   getField("deliveryMethod").forEach((radio) => radio.addEventListener("change", updateDelivery));
@@ -1885,6 +1979,7 @@ async function initCheckoutPage() {
       renderCart();
       const orderNumber = data?.id || "";
       createdOrderId = orderNumber;
+      createdOrderDetails = { ...order, id: orderNumber };
       document.getElementById("checkoutSuccessTitle").textContent = `Замовлення №${orderNumber} прийнято! Оплата на рахунок ФОП`;
       document.getElementById("paymentTotal").textContent = `${new Intl.NumberFormat("uk-UA").format(order.total_price)} грн`;
       document.getElementById("paymentPurpose").textContent = `Оплата за зоотовари, замовлення №${orderNumber}`;
@@ -1935,6 +2030,11 @@ async function initCheckoutPage() {
       if (!client) throw new Error("Налаштуйте Supabase, щоб скасувати замовлення");
       const cancelled = await cancelOrderInSupabase(createdOrderId);
       if (!cancelled) throw new Error("Не вдалося скасувати замовлення");
+      try {
+        await sendTelegramCancellationNotification(client, createdOrderDetails);
+      } catch (notificationError) {
+        console.error("Не вдалося відправити повідомлення про скасування в Telegram:", notificationError);
+      }
       message.textContent = `Замовлення №${createdOrderId} скасовано`;
       message.className = "form-message success";
       button.hidden = true;
