@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Кабінет — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=75">
+  <link rel="stylesheet" href="style.css?v=76">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -43,8 +43,8 @@
       <p class="config-warning" id="accountConfigWarning" hidden>Для авторизації вставте SUPABASE_URL і SUPABASE_KEY у script.js.</p>
       <div class="account-card" id="authPanel">
         <div class="auth-tabs" role="tablist">
-          <button type="button" class="active" data-auth-tab="login">Вхід</button>
-          <button type="button" data-auth-tab="register">Реєстрація</button>
+          <button type="button" class="active" data-auth-tab="login" aria-selected="true">Вхід</button>
+          <button type="button" data-auth-tab="register" aria-selected="false">Реєстрація</button>
         </div>
         <form id="loginForm" data-auth-form="login" class="auth-form">
           <label>Email<input name="email" type="email" autocomplete="email" required></label>
@@ -54,7 +54,7 @@
         </form>
         <form id="registerForm" data-auth-form="register" class="auth-form" hidden>
           <label>Ім’я<input name="name" type="text" autocomplete="name" required></label>
-          <label>Телефон<input name="phone" type="tel" autocomplete="tel" required></label>
+          <label>Телефон<input name="phone" type="tel" inputmode="tel" placeholder="+380671234567" autocomplete="tel" required></label>
           <label>Email<input name="email" type="email" autocomplete="email" required></label>
           <label>Пароль<input name="password" type="password" minlength="6" autocomplete="new-password" required></label>
           <button class="button button-green" type="submit">Зареєструватися</button>
@@ -67,12 +67,12 @@
         <dl class="account-details">
           <div><dt>Email</dt><dd id="accountEmail"></dd></div>
           <div><dt>Телефон</dt><dd id="accountPhone"></dd></div>
-          <div><dt>Роль</dt><dd id="accountRole"></dd></div>
+          <div id="accountRoleRow" hidden><dt>Роль</dt><dd id="accountRole"></dd></div>
         </dl>
         <form id="profileEditForm" class="profile-edit-form" hidden>
           <h3>Редагувати профіль</h3>
           <label>Ім’я<input id="profileName" name="profileName" autocomplete="name" required></label>
-          <label>Телефон<input id="profilePhone" name="profilePhone" type="tel" autocomplete="tel" required></label>
+          <label>Телефон<input id="profilePhone" name="profilePhone" type="tel" inputmode="tel" placeholder="+380671234567" autocomplete="tel" required></label>
           <button class="button button-green" type="submit">Зберегти зміни</button>
           <p class="form-message" id="profileEditMessage" aria-live="polite"></p>
         </form>
@@ -106,6 +106,6 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=73"></script>
+  <script src="script.js?v=76"></script>
 </body>
 </html>

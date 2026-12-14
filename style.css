@@ -985,6 +985,9 @@ h2, h3, p { margin-top: 0; }
   display: grid;
   gap: 16px;
 }
+.auth-form[hidden] {
+  display: none;
+}
 .auth-form label,
 .form-grid label {
   display: grid;

@@ -3,6 +3,12 @@ const SUPABASE_URL = "https://gcqvtbngolqsmclrscyw.supabase.co";
 const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
 let supabaseClient = null;
 let supabaseLoadPromise = null;
+const UA_PHONE_ERROR = "Введіть коректний український номер телефону (наприклад, +380671234567 або 0671234567)";
+
+function isValidUaPhone(phone) {
+  const normalizedPhone = String(phone ?? "").replace(/[\s()-]/g, "");
+  return /^(?:\+?38)?0(?:50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/.test(normalizedPhone);
+}
 
 function translateError(err) {
   const text = String(err?.message || err || "");
@@ -34654,10 +34660,19 @@ function initAccountPage() {
   const tabs = Array.from(document.querySelectorAll("[data-auth-tab]"));
   const forms = Array.from(document.querySelectorAll("[data-auth-form]"));
 
-  tabs.forEach((tab) => tab.addEventListener("click", () => {
-    tabs.forEach((item) => item.classList.toggle("active", item === tab));
-    forms.forEach((form) => form.hidden = form.dataset.authForm !== tab.dataset.authTab);
-  }));
+  function setAuthTab(mode) {
+    tabs.forEach((tab) => {
+      const isActive = tab.dataset.authTab === mode;
+      tab.classList.toggle("active", isActive);
+      tab.setAttribute("aria-selected", String(isActive));
+    });
+    forms.forEach((form) => {
+      form.hidden = form.dataset.authForm !== mode;
+    });
+  }
+
+  tabs.forEach((tab) => tab.addEventListener("click", () => setAuthTab(tab.dataset.authTab)));
+  setAuthTab("login");
 
   document.getElementById("loginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -34679,6 +34694,10 @@ function initAccountPage() {
     const message = document.getElementById("registerMessage");
     setMessage(message, "Реєстрація...", "pending");
     try {
+      if (!isValidUaPhone(form.phone.value)) {
+        setMessage(message, UA_PHONE_ERROR, "error");
+        return;
+      }
       const data = await signUp(form.name.value.trim(), form.phone.value.trim(), form.email.value.trim(), form.password.value);
       setMessage(message, data.session
         ? "Реєстрація успішна"
@@ -34812,13 +34831,14 @@ function initAccountPage() {
     document.getElementById("accountName").textContent = authState.profile.full_name || "Користувач";
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
-    const roleNames = { sysadmin: "Сисадмін", manager: "Менеджер", user: "Покупець", banned: "Заблоковано" };
+    const roleNames = { sysadmin: "👑 Творець / Головний сисадмін", manager: "Менеджер" };
     const roleElement = document.getElementById("accountRole");
+    const roleRow = document.getElementById("accountRoleRow");
     const isCreator = isCreatorEmail(authState.user.email);
+    const showRole = ["sysadmin", "manager"].includes(authState.profile.role);
+    roleRow.hidden = !showRole;
     roleElement.className = isCreator ? "creator-role-badge" : "";
-    roleElement.textContent = isCreator
-      ? "👑 Творець / Головний сисадмін"
-      : (roleNames[authState.profile.role] || "Користувач");
+    roleElement.textContent = roleNames[authState.profile.role] || "";
     profileEditForm.hidden = !isCreator;
     if (isCreator) {
       document.getElementById("profileName").value = authState.profile.full_name || "";
@@ -34845,11 +34865,16 @@ function initAccountPage() {
     event.preventDefault();
     setMessage(profileEditMessage, "Збереження...", "pending");
     try {
+      const phone = document.getElementById("profilePhone").value;
+      if (!isValidUaPhone(phone)) {
+        setMessage(profileEditMessage, UA_PHONE_ERROR, "error");
+        return;
+      }
       const client = await getSupabaseClient();
       if (!client) throw new Error("Supabase не налаштовано");
       const { error } = await client.from("profiles").update({
         full_name: document.getElementById("profileName").value.trim(),
-        phone: document.getElementById("profilePhone").value.trim()
+        phone: phone.trim()
       }).eq("id", authState.user.id);
       if (error) throw error;
       await refreshAuthState();
@@ -35016,6 +35041,14 @@ async function initCheckoutPage() {
   getField("paymentMethod").forEach((radio) => radio.addEventListener("change", updatePayment));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const phone = getField("phone").value;
+    const checkoutError = document.getElementById("checkoutError");
+    if (!isValidUaPhone(phone)) {
+      checkoutError.textContent = UA_PHONE_ERROR;
+      checkoutError.className = "form-message error";
+      checkoutError.hidden = false;
+      return;
+    }
     const cart = getStoredCart();
     const testMode = Boolean(developerTestToggle?.checked);
     const items = cart.map((entry) => {
@@ -35031,7 +35064,7 @@ async function initCheckoutPage() {
     if (!items.length) return;
     const order = {
       customer_name: getField("customerName").value.trim(),
-      customer_phone: getField("phone").value.trim(),
+      customer_phone: phone.trim(),
       customer_email: getField("email").value.trim(),
       items,
       total_price: testMode ? 0 : items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0),
@@ -35057,7 +35090,6 @@ async function initCheckoutPage() {
       document.getElementById("checkoutSuccess").hidden = false;
       form.hidden = true;
     } catch (error) {
-      const checkoutError = document.getElementById("checkoutError");
       showError(checkoutError, error);
       checkoutError.hidden = false;
     }
