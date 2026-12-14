@@ -147,25 +147,35 @@ button {
   color: #fff;
   font-weight: 800;
 }
-.header-mic {
+.voice-search-btn {
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
   padding: 0 !important;
   border: 0;
-  background: #f1f3f4 !important;
-  color: #66757f;
+  background: transparent !important;
+  color: #4b5563 !important;
   font-size: 18px;
 }
-.header-mic[hidden] { display: none; }
-.header-mic svg {
+.voice-search-btn[hidden] { display: none; }
+.voice-search-btn svg {
   width: 20px;
   height: 20px;
-  fill: currentColor;
+  fill: none;
+  stroke: #4b5563 !important;
+  color: #4b5563 !important;
+  stroke-width: 2;
 }
-.header-mic:hover { background: #e4e8ea !important; }
-.header-mic.listening {
+.voice-search-btn:hover {
+  background: #ecfdf5 !important;
+  color: #15803d !important;
+}
+.voice-search-btn:hover svg {
+  color: #15803d !important;
+  stroke: #15803d !important;
+}
+.voice-search-btn.listening {
   background: #fee2e2 !important;
   color: #dc2626;
 }
@@ -787,7 +797,7 @@ h2, h3, p { margin-top: 0; }
   .header-action { min-height: 42px; padding: 0 9px; font-size: 12px; }
   .header-search { height: 46px; }
   .header-search input { height: 42px; font-size: 14px; }
-  .header-mic { width: 42px; height: 42px; }
+  .voice-search-btn { width: 42px; height: 42px; }
   .header-search button { height: 42px; padding: 0 13px; }
   .catalog-dropdown { right: 0; left: auto; width: min(270px, calc(100vw - 32px)); }
   .menu-btn {
