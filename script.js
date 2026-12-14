@@ -757,6 +757,43 @@ async function cancelOrderInSupabase(orderId) {
   return data === true;
 }
 
+function confirmOrderCancellation() {
+  return new Promise((resolve) => {
+    const modal = document.createElement("div");
+    modal.className = "cancel-confirm-modal";
+    modal.setAttribute("role", "presentation");
+    modal.innerHTML = `
+      <div class="cancel-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="cancelConfirmTitle" aria-describedby="cancelConfirmText">
+        <div class="cancel-confirm-icon" aria-hidden="true">⚠️</div>
+        <h2 id="cancelConfirmTitle">Скасування замовлення</h2>
+        <p id="cancelConfirmText">Ви дійсно хочете скасувати це замовлення? Цю дію неможливо буде повернути.</p>
+        <div class="cancel-confirm-actions">
+          <button type="button" class="cancel-confirm-leave">Залишити замовлення</button>
+          <button type="button" class="cancel-confirm-yes">Так, скасувати</button>
+        </div>
+      </div>`;
+    document.body.append(modal);
+    const close = (confirmed) => {
+      modal.classList.add("closing");
+      window.setTimeout(() => {
+        modal.remove();
+        resolve(confirmed);
+      }, 180);
+    };
+    modal.querySelector(".cancel-confirm-leave").addEventListener("click", () => close(false));
+    modal.querySelector(".cancel-confirm-yes").addEventListener("click", () => close(true));
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) close(false);
+    });
+    document.addEventListener("keydown", function handleEscape(event) {
+      if (event.key !== "Escape") return;
+      document.removeEventListener("keydown", handleEscape);
+      close(false);
+    });
+    modal.querySelector(".cancel-confirm-leave").focus();
+  });
+}
+
 function normalizeOrderStatus(status) {
   return status === "Скасовано" ? "cancelled" : status;
 }
@@ -1481,7 +1518,8 @@ function initAccountPage() {
           cancelButton.className = "cancel-order-button";
           cancelButton.textContent = "Скасувати замовлення";
           cancelButton.addEventListener("click", async () => {
-            if (!window.confirm("Ви дійсно хочете скасувати це замовлення?")) return;
+            const confirmed = await confirmOrderCancellation();
+            if (!confirmed) return;
             cancelButton.disabled = true;
             try {
               const cancelled = await cancelOrderInSupabase(order.id);
@@ -1490,7 +1528,7 @@ function initAccountPage() {
               status.className = "order-status order-status-cancelled";
               status.textContent = "Скасовано";
               cancelButton.remove();
-              customerOrdersMessage.textContent = "Замовлення успішно скасовано";
+              customerOrdersMessage.textContent = `Замовлення №${order.id} скасовано`;
               customerOrdersMessage.className = "form-message success";
             } catch (cancelError) {
               cancelButton.disabled = false;
@@ -1886,7 +1924,9 @@ async function initCheckoutPage() {
   });
 
   document.getElementById("cancelCheckoutOrder")?.addEventListener("click", async () => {
-    if (!createdOrderId || !window.confirm("Ви дійсно хочете скасувати це замовлення?")) return;
+    if (!createdOrderId) return;
+    const confirmed = await confirmOrderCancellation();
+    if (!confirmed) return;
     const button = document.getElementById("cancelCheckoutOrder");
     const message = document.getElementById("checkoutCancellationMessage");
     button.disabled = true;
@@ -1895,7 +1935,7 @@ async function initCheckoutPage() {
       if (!client) throw new Error("Налаштуйте Supabase, щоб скасувати замовлення");
       const cancelled = await cancelOrderInSupabase(createdOrderId);
       if (!cancelled) throw new Error("Не вдалося скасувати замовлення");
-      message.textContent = "Замовлення успішно скасовано";
+      message.textContent = `Замовлення №${createdOrderId} скасовано`;
       message.className = "form-message success";
       button.hidden = true;
     } catch (cancelError) {
