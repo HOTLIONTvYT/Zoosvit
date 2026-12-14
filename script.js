@@ -34401,23 +34401,6 @@ function updateCartCount() {
   });
 }
 
-function getAuthStorage() {
-  const mode = localStorage.getItem(ZOOSVIT_AUTH_MODE_KEY) || "session";
-  return mode === "sysadmin" ? localStorage : sessionStorage;
-}
-
-const supabaseStorageAdapter = {
-  getItem(key) {
-    return getAuthStorage().getItem(key);
-  },
-  setItem(key, value) {
-    getAuthStorage().setItem(key, value);
-  },
-  removeItem(key) {
-    getAuthStorage().removeItem(key);
-  }
-};
-
 function loadSupabaseSdk() {
   if (window.supabase?.createClient) return Promise.resolve(window.supabase);
   if (supabaseLoadPromise) return supabaseLoadPromise;
@@ -34437,11 +34420,19 @@ async function getSupabaseClient() {
   const sdk = await loadSupabaseSdk();
   supabaseClient = sdk.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: {
-      storage: supabaseStorageAdapter,
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true
+      detectSessionInUrl: true,
+      storage: window.localStorage
     }
+  });
+  supabaseClient.auth.onAuthStateChange((event) => {
+    if (event !== "TOKEN_REFRESHED") return;
+    window.setTimeout(() => {
+      refreshAuthState().catch((error) => {
+        console.error("Не вдалося оновити стан авторизації після оновлення токена", error);
+      });
+    }, 0);
   });
   return supabaseClient;
 }
