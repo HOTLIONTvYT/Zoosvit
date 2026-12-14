@@ -1672,10 +1672,10 @@ async function initCheckoutPage() {
 
   function updateDelivery() {
     const method = getField("deliveryMethod").value;
-    deliveryDetails.hidden = method === "self-pickup";
+    deliveryDetails.hidden = method !== "nova-posta";
     pickupDetails.hidden = method !== "self-pickup";
     deliveryDetails.querySelectorAll("input").forEach((input) => {
-      input.required = method !== "self-pickup";
+      input.required = method === "nova-posta";
     });
   }
 
@@ -1690,7 +1690,6 @@ async function initCheckoutPage() {
   function buildOrderTelegramMessage(order) {
     const deliveryNames = {
       "nova-posta": "Нова Пошта",
-      ukrposhta: "Укрпошта",
       "self-pickup": "Самовивіз (м. Харків)"
     };
     const deliveryInfo = order.delivery_method === "self-pickup"
@@ -1747,6 +1746,18 @@ async function initCheckoutPage() {
       checkoutError.className = "form-message error";
       checkoutError.hidden = false;
       return;
+    }
+    if (getField("deliveryMethod").value === "nova-posta") {
+      const city = getField("city").value.trim();
+      const branch = getField("branch").value.trim();
+      const isValidCity = /^[А-ЯІЇЄҐа-яіїєґ'’\-\s]{2,40}$/.test(city);
+      const isValidBranch = /(?:\d|відділення|поштомат)/i.test(branch);
+      if (!isValidCity || !isValidBranch) {
+        checkoutError.textContent = "Введіть коректну назву міста або села України та номер відділення Нової Пошти";
+        checkoutError.className = "form-message error";
+        checkoutError.hidden = false;
+        return;
+      }
     }
     if (!form.checkValidity()) {
       form.reportValidity();

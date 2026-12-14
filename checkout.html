@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Оформлення — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=94">
+  <link rel="stylesheet" href="style.css?v=95">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -56,16 +56,45 @@
           <label>Прізвище<input name="customerSurname" autocomplete="family-name" required></label>
           <label class="full-width">Телефон<input name="phone" type="tel" inputmode="tel" maxlength="19" placeholder="+380 (XX) XXX-XX-XX" autocomplete="tel" required></label>
         </div>
-        <fieldset class="choice-group">
+        <fieldset class="choice-group delivery-options">
           <legend>Доставка</legend>
           <label><input type="radio" name="deliveryMethod" value="nova-posta" checked>Нова Пошта</label>
-          <label><input type="radio" name="deliveryMethod" value="ukrposhta">Укрпошта</label>
           <label><input type="radio" name="deliveryMethod" value="self-pickup">Самовивіз (м. Харків)</label>
         </fieldset>
         <div id="deliveryDetails" class="form-grid">
-          <label>Місто<input name="city" required></label>
-          <label>Номер відділення / поштомату або адреса кур'єра<input name="branch" required></label>
+          <label>Місто / Село<input name="city" list="ukraineCities" autocomplete="address-level2" required></label>
+          <label>Номер відділення / поштомату<input name="branch" autocomplete="off" required></label>
         </div>
+        <datalist id="ukraineCities">
+          <option value="Харків"></option>
+          <option value="Київ"></option>
+          <option value="Дніпро"></option>
+          <option value="Одеса"></option>
+          <option value="Львів"></option>
+          <option value="Запоріжжя"></option>
+          <option value="Полтава"></option>
+          <option value="Суми"></option>
+          <option value="Вінниця"></option>
+          <option value="Черкаси"></option>
+          <option value="Житомир"></option>
+          <option value="Чернігів"></option>
+          <option value="Рівне"></option>
+          <option value="Луцьк"></option>
+          <option value="Тернопіль"></option>
+          <option value="Івано-Франківськ"></option>
+          <option value="Ужгород"></option>
+          <option value="Чернівці"></option>
+          <option value="Хмельницький"></option>
+          <option value="Кропивницький"></option>
+          <option value="Миколаїв"></option>
+          <option value="Херсон"></option>
+          <option value="Краматорськ"></option>
+          <option value="Кременчук"></option>
+          <option value="Біла Церква"></option>
+          <option value="Ніжин"></option>
+          <option value="Бровари"></option>
+          <option value="Маріуполь"></option>
+        </datalist>
         <div id="selfPickupDetails" class="pickup-info" hidden>
           <strong>Самовивіз у Харкові</strong>
           <span>Адреса: м. Харків, вул. [Вкажіть адресу самовивозу]</span>
@@ -100,6 +129,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=94"></script>
+  <script src="script.js?v=95"></script>
 </body>
 </html>
