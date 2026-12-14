@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Оформлення — ZooSvit</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">Магазин товарів для домашніх улюбленців</div>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="logo" href="index.html"><span class="logo-mark">🐾</span> ZooSvit</a>
+      <nav class="nav-links" id="navLinks" aria-label="Головна навігація">
+        <a href="index.html">Каталог</a><a href="about.html">Про нас</a><a href="delivery.html">Доставка й оплата</a><a href="contacts.html">Контакти</a>
+      </nav>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Відкрити меню" aria-expanded="false">☰</button>
+    </div>
+  </header>
+  <main class="shop-page" id="checkoutPage">
+    <section class="page-hero">
+      <span class="eyebrow">Ваше замовлення</span>
+      <h1>Кошик та оформлення</h1>
+    </section>
+    <section class="container checkout-layout">
+      <div class="checkout-card">
+        <h2>Товари</h2>
+        <div id="checkoutItems"></div>
+        <div class="checkout-empty" id="checkoutEmpty" hidden>Кошик порожній. <a href="index.html">Перейти до каталогу</a></div>
+        <div class="checkout-total"><span>Загальна сума</span><strong id="checkoutTotal">0 грн</strong></div>
+      </div>
+      <form class="checkout-card checkout-form" id="checkoutForm">
+        <h2>Дані отримувача</h2>
+        <div class="form-grid">
+          <label>Ім’я<input name="customerName" autocomplete="name" required></label>
+          <label>Телефон<input name="phone" type="tel" autocomplete="tel" required></label>
+          <label class="full-width">Email<input name="email" type="email" autocomplete="email" required></label>
+        </div>
+        <fieldset class="choice-group">
+          <legend>Доставка</legend>
+          <label><input type="radio" name="deliveryMethod" value="nova-posta" checked>Нова Пошта</label>
+          <label><input type="radio" name="deliveryMethod" value="self-pickup">Самовивіз</label>
+        </fieldset>
+        <div id="novaPostaDetails" class="form-grid">
+          <label>Місто<input name="city" required></label>
+          <label>Тип отримання<select name="novaPostaType"><option value="department">Відділення</option><option value="postomat">Поштомат</option><option value="courier">Кур’єр</option></select></label>
+          <label class="full-width">Відділення / адреса кур’єра<input name="branch" required></label>
+        </div>
+        <div id="selfPickupDetails" class="pickup-info" hidden>Самовивіз із магазину. Адресу уточнить менеджер.</div>
+        <fieldset class="choice-group">
+          <legend>Оплата</legend>
+          <label><input type="radio" name="paymentMethod" value="card" checked>Оплата карткою онлайн</label>
+          <label><input type="radio" name="paymentMethod" value="cod">Оплата при отриманні (Накладений платіж)</label>
+        </fieldset>
+        <div class="card-payment" id="cardDetails">
+          <div class="credit-card">
+            <span>ZooSvit Pay</span>
+            <strong id="cardPreview">•••• •••• •••• ••••</strong>
+            <small>ДІЄ ДО <b>MM/YY</b></small>
+          </div>
+          <div class="form-grid">
+            <label class="full-width">Номер картки<input id="cardNumber" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" required></label>
+            <label>Термін дії<input id="cardExpiry" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY" required></label>
+            <label>CVV<input type="password" inputmode="numeric" maxlength="3" autocomplete="cc-csc" placeholder="•••" required></label>
+          </div>
+        </div>
+        <button class="button button-green checkout-submit" type="submit">Підтвердити замовлення</button>
+        <p class="form-message" id="checkoutError" hidden></p>
+      </form>
+      <div class="checkout-card checkout-success" id="checkoutSuccess" hidden>
+        <span class="success-icon">✓</span>
+        <h2>Дякуємо!</h2>
+        <p>Ваше замовлення прийнято. Менеджер зв’яжеться з вами для підтвердження.</p>
+        <a class="button button-green" href="index.html">Повернутися до каталогу</a>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand"><a class="logo logo-footer" href="index.html"><span class="logo-mark">🐾</span> ZooSvit</a><p>Товари для ваших улюбленців.</p></div>
+      <div><h2>Інформація</h2><a href="about.html">Про нас</a><a href="delivery.html">Доставка й оплата</a></div>
+      <div><h2>Зв’язок</h2><a href="contacts.html">Контакти</a><p>Email:</p></div>
+    </div>
+    <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
+  </footer>
+  <script src="script.js?v=55"></script>
+</body>
+</html>

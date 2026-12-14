@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кабінет — ZooSvit</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">Магазин товарів для домашніх улюбленців</div>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="logo" href="index.html"><span class="logo-mark">🐾</span> ZooSvit</a>
+      <nav class="nav-links" id="navLinks" aria-label="Головна навігація">
+        <a href="index.html">Каталог</a><a href="about.html">Про нас</a><a href="delivery.html">Доставка й оплата</a><a href="contacts.html">Контакти</a>
+      </nav>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Відкрити меню" aria-expanded="false">☰</button>
+    </div>
+  </header>
+  <main class="shop-page" id="accountPage">
+    <section class="page-hero">
+      <span class="eyebrow">Особистий простір</span>
+      <h1>Увійти або створити акаунт</h1>
+      <p>Зберігайте дані для швидкого оформлення замовлення.</p>
+    </section>
+    <section class="container account-layout">
+      <p class="config-warning" id="accountConfigWarning" hidden>Для авторизації вставте SUPABASE_URL і SUPABASE_KEY у script.js.</p>
+      <div class="account-card" id="authPanel">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="active" data-auth-tab="login">Вхід</button>
+          <button type="button" data-auth-tab="register">Реєстрація</button>
+        </div>
+        <form id="loginForm" data-auth-form="login" class="auth-form">
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="button button-green" type="submit">Увійти</button>
+          <p class="form-message" id="loginMessage" aria-live="polite"></p>
+        </form>
+        <form id="registerForm" data-auth-form="register" class="auth-form" hidden>
+          <label>Ім’я<input name="name" type="text" autocomplete="name" required></label>
+          <label>Телефон<input name="phone" type="tel" autocomplete="tel" required></label>
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <label>Пароль<input name="password" type="password" minlength="6" autocomplete="new-password" required></label>
+          <button class="button button-green" type="submit">Зареєструватися</button>
+          <p class="form-message" id="registerMessage" aria-live="polite"></p>
+        </form>
+      </div>
+      <div class="account-card" id="accountPanel" hidden>
+        <span class="eyebrow">Кабінет</span>
+        <h2 id="accountName"></h2>
+        <dl class="account-details">
+          <div><dt>Email</dt><dd id="accountEmail"></dd></div>
+          <div><dt>Телефон</dt><dd id="accountPhone"></dd></div>
+          <div><dt>Роль</dt><dd id="accountRole"></dd></div>
+        </dl>
+        <button class="button button-outline" id="logoutButton" type="button">Вийти</button>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand"><a class="logo logo-footer" href="index.html"><span class="logo-mark">🐾</span> ZooSvit</a><p>Товари для ваших улюбленців.</p></div>
+      <div><h2>Інформація</h2><a href="about.html">Про нас</a><a href="delivery.html">Доставка й оплата</a></div>
+      <div><h2>Зв’язок</h2><a href="contacts.html">Контакти</a><p>Email:</p></div>
+    </div>
+    <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
+  </footer>
+  <script src="script.js?v=55"></script>
+</body>
+</html>

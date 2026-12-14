@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#173f35">
+  <title>ZooSvit — товари для улюбленців</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="announcement">Магазин товарів для домашніх улюбленців</div>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="logo" href="index.html" aria-label="ZooSvit — головна"><span class="logo-mark">🐾</span> ZooSvit</a>
+      <nav class="nav-links" id="navLinks" aria-label="Головна навігація">
+        <a class="active" href="index.html">Каталог</a>
+        <a href="about.html">Про нас</a>
+        <a href="delivery.html">Доставка й оплата</a>
+        <a href="contacts.html">Контакти</a>
+      </nav>
+      <button class="menu-btn" id="menuBtn" type="button" aria-label="Відкрити меню" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-content">
+        <div class="hero-copy">
+          <span class="eyebrow">ZooSvit · каталог</span>
+          <h1>Усе для щасливого життя улюбленця</h1>
+          <p>Оберіть категорію або знайдіть потрібне у каталозі.</p>
+          <a class="button button-light" href="#catalog">Перейти до каталогу <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <span class="hero-paw">🐾</span>
+          <span class="hero-orbit hero-orbit-one"></span>
+          <span class="hero-orbit hero-orbit-two"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="container catalog-section" id="catalog">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Знайдіть своє</span>
+          <h2>Каталог товарів</h2>
+        </div>
+        <label class="search-box">
+          <span class="visually-hidden">Пошук товарів</span>
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="productSearch" type="search" placeholder="Знайти товар..." autocomplete="off">
+        </label>
+      </div>
+
+      <div class="catalog-layout">
+        <aside class="catalog-sidebar" aria-label="Фільтри товарів">
+          <div class="sidebar-heading">
+            <span class="sidebar-title">Фільтри</span>
+            <button class="reset-filters" id="resetFilters" type="button">Скинути</button>
+          </div>
+
+          <fieldset class="filter-group">
+            <legend>Тип товару</legend>
+            <label><input type="radio" name="productType" value="all" checked><span>Усі типи</span></label>
+            <label><input type="radio" name="productType" value="feed"><span>Корм</span></label>
+            <label><input type="radio" name="productType" value="toys"><span>Іграшки</span></label>
+            <label><input type="radio" name="productType" value="accessories"><span>Аксесуари</span></label>
+            <label><input type="radio" name="productType" value="hygiene"><span>Гігієна</span></label>
+            <label><input type="radio" name="productType" value="medicine"><span>Лікування</span></label>
+            <label><input type="radio" name="productType" value="diagnostics"><span>Діагностика та обладнання</span></label>
+            <label><input type="radio" name="productType" value="household"><span>Госптовари</span></label>
+          </fieldset>
+
+          <fieldset class="filter-group">
+            <legend>Бренд</legend>
+            <label><input type="radio" name="brand" value="all" checked><span>Усі бренди</span></label>
+            <label><input type="radio" name="brand" value="dermoscent"><span>Dermoscent</span></label>
+            <label><input type="radio" name="brand" value="hills"><span>Hill's</span></label>
+            <label><input type="radio" name="brand" value="ownat"><span>Ownat</span></label>
+            <label><input type="radio" name="brand" value="kong"><span>KONG</span></label>
+            <label><input type="radio" name="brand" value="vetexpert"><span>VetExpert</span></label>
+            <label><input type="radio" name="brand" value="sera"><span>Sera</span></label>
+            <label><input type="radio" name="brand" value="ever-clean"><span>Ever Clean</span></label>
+            <label><input type="radio" name="brand" value="la-normandise"><span>LA NORMANDISE</span></label>
+          </fieldset>
+
+          <fieldset class="filter-group">
+            <legend>Для кого</legend>
+            <label><input type="radio" name="audience" value="all" checked><span>Для всіх</span></label>
+            <label><input type="radio" name="audience" value="dogs"><span>Собаки</span></label>
+            <label><input type="radio" name="audience" value="cats"><span>Коти</span></label>
+            <label><input type="radio" name="audience" value="rodents"><span>Гризуни</span></label>
+            <label><input type="radio" name="audience" value="fish"><span>Риби</span></label>
+            <label><input type="radio" name="audience" value="reptiles"><span>Рептилії</span></label>
+            <label><input type="radio" name="audience" value="ferrets"><span>Тхори</span></label>
+          </fieldset>
+
+          <fieldset class="filter-group price-filter">
+            <legend>Ціна</legend>
+            <div class="price-values">
+              <span>0 грн</span>
+              <output id="priceOutput" for="priceRange">до 9 000 грн</output>
+            </div>
+            <input id="priceRange" type="range" min="0" max="9000" step="100" value="9000" aria-label="Максимальна ціна">
+          </fieldset>
+        </aside>
+
+        <div class="catalog-products">
+          <div class="catalog-meta">
+            <p id="resultsLabel" aria-live="polite">Каталог</p>
+            <label class="sort-control">
+              <span>Сортування:</span>
+              <select id="productSort">
+                <option value="default">За замовчуванням</option>
+                <option value="price-asc">Спочатку дешевші</option>
+                <option value="price-desc">Спочатку дорожчі</option>
+                <option value="name-asc">За назвою А–Я</option>
+              </select>
+            </label>
+          </div>
+          <div class="product-grid" id="productGrid" aria-live="polite"></div>
+          <div class="empty-state" id="emptyState">
+            <span class="empty-icon" aria-hidden="true">✦</span>
+            <h3 id="emptyTitle">Каталог готується</h3>
+            <p id="emptyMessage">Додайте товари до каталогу, і вони з’являться тут.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="logo logo-footer" href="index.html"><span class="logo-mark">🐾</span> ZooSvit</a>
+        <p>Товари для ваших улюбленців.</p>
+      </div>
+      <div>
+        <h2>Інформація</h2>
+        <a href="about.html">Про нас</a>
+        <a href="delivery.html">Доставка й оплата</a>
+      </div>
+      <div>
+        <h2>Зв’язок</h2>
+        <a href="contacts.html">Контакти</a>
+        <p>Email:</p>
+      </div>
+    </div>
+    <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
+  </footer>
+  <script src="script.js?v=55"></script>
+</body>
+</html>
