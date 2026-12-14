@@ -981,12 +981,19 @@ h2, h3, p { margin-top: 0; }
   font-size: 13px;
 }
 .form-message.error {
-  padding: 10px 12px;
+  padding: 10px 14px;
   border: 1px solid #fecaca;
   border-radius: 8px;
-  background: #fee2e2;
-  color: #dc2626;
+  background-color: #fef2f2;
+  color: #dc2626 !important;
   font-weight: 700;
+}
+#checkoutError {
+  padding: 10px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  color: #dc2626 !important;
 }
 .form-message.success {
   padding: 10px 12px;
