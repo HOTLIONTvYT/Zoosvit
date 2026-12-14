@@ -3,11 +3,62 @@ const SUPABASE_URL = "https://gcqvtbngolqsmclrscyw.supabase.co";
 const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
 let supabaseClient = null;
 let supabaseLoadPromise = null;
-const UA_PHONE_ERROR = "Введіть коректний український номер телефону (наприклад, +380671234567 або 0671234567)";
+const UA_PHONE_ERROR = "Введіть реальний український номер телефону (9 цифр після +380)";
 
 function isValidUaPhone(phone) {
-  const normalizedPhone = String(phone ?? "").replace(/[\s()-]/g, "");
-  return /^(?:\+?38)?0(?:50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/.test(normalizedPhone);
+  const normalizedPhone = String(phone ?? "").replace(/[\s()-]/g, "").replace(/^\+/, "");
+  if (!/^380(?:50|63|66|67|68|73|75|77|91|92|93|94|95|96|97|98|99)\d{7}$/.test(normalizedPhone)) {
+    return false;
+  }
+  return !/^(\d)\1{6}$/.test(normalizedPhone.slice(5));
+}
+
+function extractUaPhoneDigits(value) {
+  let digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.startsWith("380")) digits = digits.slice(3);
+  else if (digits.startsWith("0")) digits = digits.slice(1);
+  return digits.slice(0, 9);
+}
+
+function formatUaPhone(value) {
+  const digits = extractUaPhoneDigits(value);
+  if (!digits) return "";
+  let formatted = `+380 (${digits.slice(0, 2)}`;
+  if (digits.length === 2) return `${formatted})`;
+  formatted += `) ${digits.slice(2, 5)}`;
+  if (digits.length > 5) formatted += `-${digits.slice(5, 7)}`;
+  if (digits.length > 7) formatted += `-${digits.slice(7, 9)}`;
+  return formatted;
+}
+
+function setPhoneInputValue(input, value) {
+  input.value = formatUaPhone(value);
+}
+
+function initPhoneMasks() {
+  const prefix = "+380 (";
+  document.querySelectorAll('input[type="tel"]').forEach((input) => {
+    input.maxLength = 19;
+    input.addEventListener("focus", () => {
+      input.value = formatUaPhone(input.value) || prefix;
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    input.addEventListener("click", () => {
+      if (input.selectionStart < prefix.length) {
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    });
+    input.addEventListener("keydown", (event) => {
+      const start = input.selectionStart ?? 0;
+      if ((event.key === "Backspace" && start <= prefix.length)
+        || (event.key === "Delete" && start < prefix.length)) {
+        event.preventDefault();
+      }
+    });
+    input.addEventListener("input", () => {
+      input.value = formatUaPhone(input.value) || prefix;
+    });
+  });
 }
 
 function translateError(err) {
@@ -1138,6 +1189,10 @@ function initAccountPage() {
         setMessage(message, UA_PHONE_ERROR, "error");
         return;
       }
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
       const data = await signUp(
         form.name.value.trim(),
         form.surname.value.trim(),
@@ -1515,6 +1570,10 @@ async function initCheckoutPage() {
       checkoutError.hidden = false;
       return;
     }
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
     const cart = getStoredCart();
     const testMode = Boolean(developerTestToggle?.checked);
     const items = cart.map((entry) => {
@@ -1565,7 +1624,7 @@ async function initCheckoutPage() {
     if (!authState) return;
     updateDeveloperTestModeVisibility();
     getField("customerName").value = authState.profile.full_name || "";
-    getField("phone").value = authState.profile.phone || "";
+    setPhoneInputValue(getField("phone"), authState.profile.phone || "");
     getField("email").value = authState.user.email || "";
   }).catch(() => {});
   developerTestToggle?.addEventListener("change", renderCart);
@@ -2038,6 +2097,7 @@ async function initAdminPage() {
 }
 
 function initZooSvitShop() {
+  initPhoneMasks();
   initHeaderActions();
   initHeaderSearch();
   initCatalogMenu();

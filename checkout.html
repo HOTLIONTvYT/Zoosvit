@@ -49,11 +49,11 @@
         <div class="checkout-empty" id="checkoutEmpty" hidden>Кошик порожній. <a href="index.html">Перейти до каталогу</a></div>
         <div class="checkout-total"><span>Сума до сплати</span><strong id="checkoutTotal">0 грн</strong></div>
       </div>
-      <form class="checkout-card checkout-form" id="checkoutForm">
+      <form class="checkout-card checkout-form" id="checkoutForm" novalidate>
         <h2>Дані отримувача</h2>
         <div class="form-grid">
           <label>Ім’я<input name="customerName" autocomplete="name" required></label>
-          <label>Телефон<input name="phone" type="tel" inputmode="tel" placeholder="+380671234567" autocomplete="tel" required></label>
+          <label>Телефон<input name="phone" type="tel" inputmode="tel" maxlength="19" placeholder="+380 (XX) XXX-XX-XX" autocomplete="tel" required></label>
           <label class="full-width">Email<input name="email" type="email" autocomplete="email" required></label>
         </div>
         <fieldset class="choice-group">
@@ -93,6 +93,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=86"></script>
+  <script src="script.js?v=87"></script>
 </body>
 </html>
