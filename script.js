@@ -4,6 +4,15 @@ const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
 let supabaseClient = null;
 let supabaseLoadPromise = null;
 
+function translateError(err) {
+  const text = String(err?.message || err || "");
+  if (text.includes("Invalid login credentials")) return "Невірний email або пароль";
+  if (text.includes("User already registered")) return "Користувач із таким email вже зареєстрований";
+  if (text.includes("Password should be at least")) return "Пароль має містити щонайменше 6 символів";
+  if (text.includes("Failed to fetch")) return "Помилка з'єднання з сервером. Перевірте інтернет";
+  return "Сталася технічна помилка при обробці запиту. Спробуйте ще раз або зв'яжіться з нами.";
+}
+
 const menuBtn = document.getElementById("menuBtn");
 const navLinks = document.getElementById("navLinks");
 
@@ -33985,7 +33994,7 @@ if (productGrid) {
         renderProducts();
         window.setTimeout(close, 550);
       } catch (error) {
-        message.textContent = error.message || "Не вдалося зберегти";
+        message.textContent = translateError(error);
         message.className = "form-message error";
       }
     });
@@ -34618,7 +34627,7 @@ function initAccountPage() {
       setMessage(message, "Вхід успішний", "success");
       renderAccountPanel();
     } catch (error) {
-      setMessage(message, error.message || "Помилка входу", "error");
+      setMessage(message, translateError(error), "error");
     }
   });
 
@@ -34634,7 +34643,7 @@ function initAccountPage() {
         : "Реєстрація успішна. Підтвердьте Email за листом.", "success");
       renderAccountPanel();
     } catch (error) {
-      setMessage(message, error.message || "Помилка реєстрації", "error");
+      setMessage(message, translateError(error), "error");
     }
   });
 
@@ -34703,7 +34712,7 @@ function initAccountPage() {
         customerOrdersList.append(card);
       });
     } catch (error) {
-      customerOrdersMessage.textContent = error.message || "Не вдалося завантажити замовлення";
+      customerOrdersMessage.textContent = translateError(error);
       customerOrdersMessage.className = "form-message error";
     }
   }
@@ -34721,7 +34730,7 @@ function initAccountPage() {
       document.getElementById("overridesCount").textContent = String(overridesResult.count ?? 0);
       document.getElementById("activeOrdersCount").textContent = String(ordersResult.count ?? 0);
     } catch (error) {
-      setMessage(ownerMessage, error.message || "Не вдалося завантажити зведення", "error");
+      setMessage(ownerMessage, translateError(error), "error");
     }
   }
 
@@ -34747,7 +34756,7 @@ function initAccountPage() {
       setMessage(ownerMessage, `Видалено тестових замовлень: ${ids.length}`, "success");
       await loadOwnerSummary(client);
     } catch (error) {
-      setMessage(ownerMessage, error.message || "Не вдалося видалити тестові замовлення", "error");
+      setMessage(ownerMessage, translateError(error), "error");
     }
   }
 
@@ -34785,7 +34794,7 @@ function initAccountPage() {
   getSupabaseClient().then((client) => {
     warning.hidden = Boolean(client);
     if (client) refreshAuthState().then(renderAccountPanel).catch((error) => {
-      warning.textContent = error.message;
+      warning.textContent = translateError(error);
       warning.hidden = false;
     });
     else renderAccountPanel();
@@ -34806,7 +34815,7 @@ function initAccountPage() {
       renderAccountPanel();
       setMessage(profileEditMessage, "Профіль оновлено", "success");
     } catch (error) {
-      setMessage(profileEditMessage, error.message || "Не вдалося оновити профіль", "error");
+      setMessage(profileEditMessage, translateError(error), "error");
     }
   });
 
@@ -35007,7 +35016,7 @@ async function initCheckoutPage() {
       document.getElementById("checkoutSuccess").hidden = false;
       form.hidden = true;
     } catch (error) {
-      document.getElementById("checkoutError").textContent = error.message;
+      document.getElementById("checkoutError").textContent = translateError(error);
       document.getElementById("checkoutError").hidden = false;
     }
   });
@@ -35064,7 +35073,7 @@ async function initAdminPage() {
       orders = JSON.parse(localStorage.getItem(ZOOSVIT_LOCAL_ORDERS_KEY) || "[]");
     }
   } catch (error) {
-    errorBox.textContent = error.message;
+    errorBox.textContent = translateError(error);
     errorBox.hidden = false;
     return;
   }
@@ -35145,7 +35154,7 @@ async function initAdminPage() {
               if (error) throw error;
               profile.role = select.value;
             } catch (updateError) {
-              errorBox.textContent = updateError.message;
+              errorBox.textContent = translateError(updateError);
               errorBox.hidden = false;
             }
           });
@@ -35154,7 +35163,7 @@ async function initAdminPage() {
       });
       if (!data?.length) users.innerHTML = '<p class="empty-admin">Користувачів немає.</p>';
     } catch (fetchError) {
-      errorBox.textContent = fetchError.message;
+      errorBox.textContent = translateError(fetchError);
       errorBox.hidden = false;
     }
   }
@@ -35175,7 +35184,7 @@ async function initAdminPage() {
       render();
       if (role === "sysadmin") renderAnalytics();
     } catch (error) {
-      errorBox.textContent = error.message;
+      errorBox.textContent = translateError(error);
       errorBox.hidden = false;
     }
   }
