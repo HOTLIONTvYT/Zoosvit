@@ -180,73 +180,6 @@ async function loadProductOverrides() {
   return productOverridesLoadPromise;
 }
 
-function requestAdminPin(client, onCancel) {
-  if (sessionStorage.getItem("zoosvit_pin_verified") === "true") {
-    return Promise.resolve(true);
-  }
-  return new Promise((resolve) => {
-    let failedAttempts = 0;
-    const modal = document.createElement("div");
-    modal.id = "adminPinModal";
-    modal.className = "admin-pin-modal";
-    modal.innerHTML = `
-      <div class="admin-pin-dialog" role="dialog" aria-modal="true" aria-labelledby="adminPinTitle">
-        <button type="button" class="admin-pin-close" aria-label="Закрити">×</button>
-        <h2 id="adminPinTitle">Підтвердження адміністратора</h2>
-        <p>Введіть секретний 6-значний ПІН-код.</p>
-        <form id="adminPinForm">
-          <label>ПІН-код<input class="admin-pin-input" name="pin" type="password" maxlength="6" inputmode="numeric" autocomplete="off" required></label>
-          <p class="form-message admin-pin-error" id="adminPinError" aria-live="polite"></p>
-          <button class="button button-green" type="submit">Підтвердити</button>
-        </form>
-      </div>`;
-    document.body.append(modal);
-    const input = modal.querySelector('[name="pin"]');
-    const message = modal.querySelector("#adminPinError");
-    const close = () => {
-      modal.remove();
-      resolve(false);
-      onCancel?.();
-    };
-    modal.querySelector(".admin-pin-close").addEventListener("click", close);
-    input.addEventListener("input", () => {
-      input.value = input.value.replace(/\D/g, "").slice(0, 6);
-    });
-    modal.querySelector("#adminPinForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const pin = input.value;
-      try {
-        const { data, error } = await client.rpc("verify_admin_pin", { input_pin: pin });
-        if (error) throw error;
-        if (data === true) {
-          sessionStorage.setItem("zoosvit_pin_verified", "true");
-          modal.remove();
-          resolve(true);
-          return;
-        }
-      } catch (error) {
-        console.error("Не вдалося перевірити ПІН-код:", error);
-      }
-      failedAttempts += 1;
-      if (failedAttempts >= 3) {
-        modal.remove();
-        try {
-          await client.auth.signOut();
-        } finally {
-          sessionStorage.clear();
-          window.location.replace("index.html");
-        }
-        resolve(false);
-        return;
-      }
-      message.textContent = `Невірний ПІН-код. Залишилось спроб: ${3 - failedAttempts}`;
-      message.className = "form-message error admin-pin-error";
-      input.select();
-    });
-    input.focus();
-  });
-}
-
 function openProductEditorModal(product, onSaved) {
   const existing = document.getElementById("productEditorModal");
   existing?.remove();
@@ -403,10 +336,7 @@ function createCatalogProductCard(product, onSaved) {
       editButton.className = "product-edit-button";
       editButton.textContent = "✏️";
       editButton.setAttribute("aria-label", `Редагувати товар ${product.title}`);
-      editButton.addEventListener("click", async () => {
-        const verified = await requestAdminPin(supabaseClient);
-        if (verified) openProductEditorModal(product, onSaved);
-      });
+      editButton.addEventListener("click", () => openProductEditorModal(product, onSaved));
       card.appendChild(editButton);
     }
     return card;
@@ -1788,10 +1718,6 @@ async function initAdminPage() {
   if (role !== "sysadmin" && role !== "manager") {
     window.location.replace("account.html");
     return;
-  }
-  if (role === "sysadmin") {
-    const pinVerified = await requestAdminPin(client, () => window.location.replace("account.html"));
-    if (!pinVerified) return;
   }
   if (role === "manager") {
     document.querySelectorAll("[data-sysadmin-only]").forEach((button) => {
