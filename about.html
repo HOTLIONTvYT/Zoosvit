@@ -5,21 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#173f35">
   <title>ZooSvit — про нас</title>
-  <link rel="stylesheet" href="style.css?v=64">
+  <link rel="stylesheet" href="style.css?v=67">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
   <header class="site-header">
-    <div class="container nav">
-      <a class="logo" href="index.html"><span class="logo-mark">🐾</span> ZooSvit</a>
-      <nav class="nav-links" id="navLinks" aria-label="Головна навігація">
-        <a href="index.html">Каталог</a><a href="index.html?pet=dog">Для собак</a><a href="index.html?pet=cat">Для котів</a><a href="index.html?category=medicine">Ветпрепарати</a>
-      </nav>
+    <div class="container nav marketplace-header">
+      <div class="header-brand">
+        <a class="logo" href="index.html"><span class="logo-mark">🐾</span> ZooSvit</a>
+        <div class="catalog-menu" data-catalog-menu>
+          <button class="catalog-toggle" type="button" data-catalog-toggle aria-expanded="false">☷ Каталог</button>
+          <div class="catalog-dropdown" data-catalog-dropdown hidden>
+            <a href="index.html?pet=dog">Для собак</a><a href="index.html?pet=cat">Для котів</a>
+            <a href="index.html?pet=small">Для гризунів та птахів</a>
+            <a href="index.html?category=hits">Хіти продажу</a><a href="index.html">Весь каталог</a>
+          </div>
+        </div>
+      </div>
+      <form class="header-search" id="headerSearchForm" role="search">
+        <span class="header-search-icon" aria-hidden="true">⌕</span>
+        <input id="headerSearchInput" type="search" placeholder="Я шукаю..." autocomplete="off" aria-label="Пошук товарів">
+        <button type="submit">Знайти</button>
+      </form>
       <div class="header-actions" data-header-actions>
-        <a class="header-action" data-account-link href="account.html">Увійти / Зареєструватися</a>
+        <a class="header-action" data-account-link href="account.html">Кабінет</a>
         <a class="header-action header-cart" href="checkout.html"><span aria-hidden="true">🛒</span><span>Кошик</span><span class="cart-count" data-cart-count hidden>0</span></a>
       </div>
-      <button class="menu-btn" id="menuBtn" type="button" aria-label="Відкрити меню" aria-expanded="false">☰</button>
     </div>
   </header>
   <main>
@@ -43,6 +54,6 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=64"></script>
+  <script src="script.js?v=66"></script>
 </body>
 </html>

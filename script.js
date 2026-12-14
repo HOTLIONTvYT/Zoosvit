@@ -33889,7 +33889,7 @@ const productGrid = document.getElementById("productGrid");
 let authState = null;
 
 if (productGrid) {
-  const searchInput = document.getElementById("productSearch");
+  const searchInput = document.getElementById("headerSearchInput");
   const typeInputs = Array.from(document.querySelectorAll('input[name="productType"]'));
   const audienceInputs = Array.from(document.querySelectorAll('input[name="audience"]'));
   const brandInputs = Array.from(document.querySelectorAll('input[name="brand"]'));
@@ -33901,21 +33901,40 @@ if (productGrid) {
   const emptyTitle = document.getElementById("emptyTitle");
   const emptyMessage = document.getElementById("emptyMessage");
   const resultsLabel = document.getElementById("resultsLabel");
+  const headerSearchInput = document.getElementById("headerSearchInput");
+  let smallCollection = false;
 
   function applyCatalogUrlFilters() {
     const params = new URLSearchParams(window.location.search);
     const pet = params.get("pet");
     const category = params.get("category");
-    const audience = pet === "dog" ? "dogs" : pet === "cat" ? "cats" : null;
-    const type = category === "medicine" ? "medicine" : null;
+    const audience = pet === "dog" ? "dogs" : pet === "cat" ? "cats" : pet === "small" ? "rodents" : null;
+    const typeMap = {
+      feed: "feed",
+      medicine: "medicine",
+      hygiene: "hygiene",
+      toys: "toys",
+      accessories: "accessories"
+    };
+    const type = typeMap[category] || null;
+    const search = params.get("search");
 
     if (audience) {
       const input = audienceInputs.find((item) => item.value === audience);
       if (input) input.checked = true;
     }
+    smallCollection = pet === "small";
     if (type) {
       const input = typeInputs.find((item) => item.value === type);
       if (input) input.checked = true;
+    }
+    if (category === "hits") {
+      searchInput.value = "хіт";
+    } else if (search) {
+      searchInput.value = search;
+    }
+    if (headerSearchInput) {
+      headerSearchInput.value = searchInput.value;
     }
   }
 
@@ -34076,12 +34095,14 @@ if (productGrid) {
     const filteredProducts = products.filter((product) => {
       if (product.isHidden && authState?.profile.role !== "sysadmin") return false;
       const matchesType = selectedType === "all" || product.type === selectedType;
-      const matchesAudience = selectedAudience === "all"
-        || product.audience === selectedAudience
-        || product.audience === "cats-dogs";
+      const searchableText = `${product.title} ${product.description || ""}`.toLocaleLowerCase("uk");
+      const matchesAudience = smallCollection
+        ? searchableText.includes("гризун") || searchableText.includes("птах")
+        : selectedAudience === "all"
+          || product.audience === selectedAudience
+          || product.audience === "cats-dogs";
       const matchesBrand = selectedBrand === "all" || product.brand === selectedBrand;
       const matchesPrice = product.price == null || product.price <= maxPrice;
-      const searchableText = `${product.title} ${product.description || ""}`.toLocaleLowerCase("uk");
       return matchesType && matchesAudience && matchesBrand && matchesPrice && searchableText.includes(query);
     });
 
@@ -34412,7 +34433,7 @@ function updateHeaderActions() {
   let adminLink = headerActions.querySelector("[data-admin-link]");
   if (accountLink) {
     const accountName = authState?.profile.full_name?.trim();
-    accountLink.textContent = authState ? (accountName || "Кабінет") : "Увійти / Зареєструватися";
+    accountLink.textContent = authState ? (accountName || "Кабінет") : "Кабінет";
   }
   if (authState?.profile.role === "sysadmin" || authState?.profile.role === "manager") {
     if (!adminLink) {
@@ -34451,6 +34472,49 @@ function initHeaderActions() {
   nav.insertBefore(actions, menu || null);
   updateCartCount();
   updateHeaderActions();
+}
+
+function initHeaderSearch() {
+  const form = document.getElementById("headerSearchForm");
+  const input = document.getElementById("headerSearchInput");
+  if (!form || !input) return;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const query = input.value.trim();
+    if (!query) {
+      input.focus();
+      return;
+    }
+    if (document.getElementById("productGrid")) {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.location.href = `index.html?search=${encodeURIComponent(query)}`;
+    }
+  });
+}
+
+function initCatalogMenu() {
+  const toggle = document.querySelector("[data-catalog-toggle]");
+  const menu = toggle?.closest("[data-catalog-menu]");
+  const dropdown = menu?.querySelector("[data-catalog-dropdown]");
+  if (!toggle || !menu || !dropdown) return;
+  const close = () => {
+    menu.classList.remove("open");
+    dropdown.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+  };
+  toggle.addEventListener("click", () => {
+    const isOpen = menu.classList.toggle("open");
+    dropdown.hidden = !isOpen;
+    toggle.setAttribute("aria-expanded", String(isOpen));
+  });
+  document.addEventListener("click", (event) => {
+    if (!menu.contains(event.target)) close();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+  });
 }
 
 async function setAuthMode(mode) {
@@ -34935,6 +34999,8 @@ async function initAdminPage() {
 
 function initZooSvitShop() {
   initHeaderActions();
+  initHeaderSearch();
+  initCatalogMenu();
   updateCartCount();
   initAccountPage();
   initCheckoutPage();
