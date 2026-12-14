@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Кабінет — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=76">
+  <link rel="stylesheet" href="style.css?v=78">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -54,6 +54,7 @@
         </form>
         <form id="registerForm" data-auth-form="register" class="auth-form" hidden>
           <label>Ім’я<input name="name" type="text" autocomplete="name" required></label>
+          <label>Прізвище<input name="surname" type="text" autocomplete="family-name" required></label>
           <label>Телефон<input name="phone" type="tel" inputmode="tel" placeholder="+380671234567" autocomplete="tel" required></label>
           <label>Email<input name="email" type="email" autocomplete="email" required></label>
           <label>Пароль<input name="password" type="password" minlength="6" autocomplete="new-password" required></label>
@@ -67,15 +68,7 @@
         <dl class="account-details">
           <div><dt>Email</dt><dd id="accountEmail"></dd></div>
           <div><dt>Телефон</dt><dd id="accountPhone"></dd></div>
-          <div id="accountRoleRow" hidden><dt>Роль</dt><dd id="accountRole"></dd></div>
         </dl>
-        <form id="profileEditForm" class="profile-edit-form" hidden>
-          <h3>Редагувати профіль</h3>
-          <label>Ім’я<input id="profileName" name="profileName" autocomplete="name" required></label>
-          <label>Телефон<input id="profilePhone" name="profilePhone" type="tel" inputmode="tel" placeholder="+380671234567" autocomplete="tel" required></label>
-          <button class="button button-green" type="submit">Зберегти зміни</button>
-          <p class="form-message" id="profileEditMessage" aria-live="polite"></p>
-        </form>
         <button class="button button-outline" id="logoutButton" type="button">Вийти</button>
       </div>
       <section class="account-card owner-panel" id="ownerPanel" hidden>
@@ -106,6 +99,6 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=76"></script>
+  <script src="script.js?v=78"></script>
 </body>
 </html>

@@ -34299,6 +34299,7 @@ if (productDetail) {
 const ZOOSVIT_CART_KEY = "zoosvit-cart";
 const ZOOSVIT_AUTH_MODE_KEY = "zoosvit-auth-mode";
 const ZOOSVIT_LOCAL_ORDERS_KEY = "zoosvit-local-orders";
+const ZOOSVIT_PURCHASE_INTENT_KEY = "zoosvit-purchase-intent";
 const ZOOSVIT_CREATOR_EMAIL = "maxbook212010@ukr.net";
 
 function isCreatorEmail(email) {
@@ -34319,13 +34320,62 @@ function saveCart(cart) {
   updateCartCount();
 }
 
-function addToCart(product) {
+function getPurchaseIntent() {
+  try {
+    return JSON.parse(sessionStorage.getItem(ZOOSVIT_PURCHASE_INTENT_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function savePurchaseIntent(intent) {
+  sessionStorage.setItem(ZOOSVIT_PURCHASE_INTENT_KEY, JSON.stringify(intent));
+}
+
+function redirectToRegistration(intent) {
+  savePurchaseIntent(intent);
+  window.location.href = "account.html?tab=register";
+}
+
+async function requireAuthForPurchase(intent) {
+  try {
+    await refreshAuthState();
+  } catch (error) {
+    console.error("Не вдалося перевірити авторизацію:", error);
+  }
+  if (authState?.user) return true;
+  redirectToRegistration(intent);
+  return false;
+}
+
+function performAddToCart(product) {
   const cart = getStoredCart();
   const item = cart.find((entry) => entry.id === product.id);
   if (item) item.quantity += 1;
   else cart.push({ id: product.id, quantity: 1 });
   saveCart(cart);
   showToast(`${product.title} додано до кошика`);
+}
+
+async function addToCart(product) {
+  const canPurchase = await requireAuthForPurchase({
+    type: "add",
+    productId: product.id,
+    returnUrl: `${window.location.pathname}${window.location.search}`
+  });
+  if (canPurchase) performAddToCart(product);
+}
+
+function completePurchaseIntent() {
+  const intent = getPurchaseIntent();
+  if (!intent || !authState?.user) return false;
+  sessionStorage.removeItem(ZOOSVIT_PURCHASE_INTENT_KEY);
+  if (intent.type === "add") {
+    const product = products.find((item) => String(item.id) === String(intent.productId));
+    if (product) performAddToCart(product);
+  }
+  window.location.assign(intent.returnUrl || "checkout.html");
+  return true;
 }
 
 function showToast(message) {
@@ -34618,17 +34668,18 @@ async function signIn(email, password) {
   return authState;
 }
 
-async function signUp(name, phone, email, password) {
+async function signUp(name, surname, phone, email, password) {
   const client = await getSupabaseClient();
   if (!client) throw new Error("Налаштуйте SUPABASE_URL і SUPABASE_KEY у script.js");
+  const fullName = `${name} ${surname}`.trim();
   const { data, error } = await client.auth.signUp({
     email,
     password,
-    options: { data: { full_name: name, phone } }
+    options: { data: { full_name: fullName, phone } }
   });
   if (error) throw error;
   if (data.user) {
-    await saveProfile(client, data.user, { full_name: name, phone, email });
+    await saveProfile(client, data.user, { full_name: fullName, phone, email });
     await setAuthMode("session");
     await refreshAuthState();
   }
@@ -34650,8 +34701,6 @@ function initAccountPage() {
   const authPanel = document.getElementById("authPanel");
   const accountPanel = document.getElementById("accountPanel");
   const warning = document.getElementById("accountConfigWarning");
-  const profileEditForm = document.getElementById("profileEditForm");
-  const profileEditMessage = document.getElementById("profileEditMessage");
   const ownerPanel = document.getElementById("ownerPanel");
   const ownerMessage = document.getElementById("ownerMessage");
   const customerOrdersPanel = document.getElementById("customerOrdersPanel");
@@ -34672,7 +34721,11 @@ function initAccountPage() {
   }
 
   tabs.forEach((tab) => tab.addEventListener("click", () => setAuthTab(tab.dataset.authTab)));
-  setAuthTab("login");
+  const requestedTab = new URLSearchParams(window.location.search).get("tab");
+  setAuthTab(requestedTab === "register" ? "register" : "login");
+  if (requestedTab === "register") {
+    setMessage(document.getElementById("registerMessage"), "Для оформлення покупки увійдіть або швидко зареєструйтеся", "error");
+  }
 
   document.getElementById("loginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -34683,6 +34736,7 @@ function initAccountPage() {
       await signIn(form.email.value.trim(), form.password.value);
       setMessage(message, "Вхід успішний", "success");
       renderAccountPanel();
+      completePurchaseIntent();
     } catch (error) {
       showError(message, error);
     }
@@ -34698,11 +34752,18 @@ function initAccountPage() {
         setMessage(message, UA_PHONE_ERROR, "error");
         return;
       }
-      const data = await signUp(form.name.value.trim(), form.phone.value.trim(), form.email.value.trim(), form.password.value);
+      const data = await signUp(
+        form.name.value.trim(),
+        form.surname.value.trim(),
+        form.phone.value.trim(),
+        form.email.value.trim(),
+        form.password.value
+      );
       setMessage(message, data.session
         ? "Реєстрація успішна"
         : "Реєстрація успішна. Підтвердьте Email за листом.", "success");
       renderAccountPanel();
+      if (data.session) completePurchaseIntent();
     } catch (error) {
       showError(message, error);
     }
@@ -34831,19 +34892,6 @@ function initAccountPage() {
     document.getElementById("accountName").textContent = authState.profile.full_name || "Користувач";
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
-    const roleNames = { sysadmin: "👑 Творець / Головний сисадмін", manager: "Менеджер" };
-    const roleElement = document.getElementById("accountRole");
-    const roleRow = document.getElementById("accountRoleRow");
-    const isCreator = isCreatorEmail(authState.user.email);
-    const showRole = ["sysadmin", "manager"].includes(authState.profile.role);
-    roleRow.hidden = !showRole;
-    roleElement.className = isCreator ? "creator-role-badge" : "";
-    roleElement.textContent = roleNames[authState.profile.role] || "";
-    profileEditForm.hidden = !isCreator;
-    if (isCreator) {
-      document.getElementById("profileName").value = authState.profile.full_name || "";
-      document.getElementById("profilePhone").value = authState.profile.phone || "";
-    }
     ownerPanel.hidden = authState.profile.role !== "sysadmin";
     getSupabaseClient().then((client) => {
       if (!client) return;
@@ -34861,30 +34909,6 @@ function initAccountPage() {
     else renderAccountPanel();
   });
 
-  profileEditForm?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    setMessage(profileEditMessage, "Збереження...", "pending");
-    try {
-      const phone = document.getElementById("profilePhone").value;
-      if (!isValidUaPhone(phone)) {
-        setMessage(profileEditMessage, UA_PHONE_ERROR, "error");
-        return;
-      }
-      const client = await getSupabaseClient();
-      if (!client) throw new Error("Supabase не налаштовано");
-      const { error } = await client.from("profiles").update({
-        full_name: document.getElementById("profileName").value.trim(),
-        phone: phone.trim()
-      }).eq("id", authState.user.id);
-      if (error) throw error;
-      await refreshAuthState();
-      renderAccountPanel();
-      setMessage(profileEditMessage, "Профіль оновлено", "success");
-    } catch (error) {
-      showError(profileEditMessage, error);
-    }
-  });
-
   document.getElementById("deleteTestOrders")?.addEventListener("click", async () => {
     const client = await getSupabaseClient();
     if (client) await deleteTestOrders(client);
@@ -34894,6 +34918,11 @@ function initAccountPage() {
 async function initCheckoutPage() {
   const checkoutPage = document.getElementById("checkoutPage");
   if (!checkoutPage) return;
+  const canPurchase = await requireAuthForPurchase({
+    type: "checkout",
+    returnUrl: "checkout.html"
+  });
+  if (!canPurchase) return;
   await loadProductOverrides();
   const itemsContainer = document.getElementById("checkoutItems");
   const empty = document.getElementById("checkoutEmpty");
@@ -35308,6 +35337,16 @@ function initZooSvitShop() {
   initAccountPage();
   initCheckoutPage();
   initAdminPage();
+  document.addEventListener("click", async (event) => {
+    const checkoutLink = event.target.closest('a[href="checkout.html"]');
+    if (!checkoutLink || window.location.pathname.endsWith("checkout.html")) return;
+    event.preventDefault();
+    const canPurchase = await requireAuthForPurchase({
+      type: "checkout",
+      returnUrl: "checkout.html"
+    });
+    if (canPurchase) window.location.href = "checkout.html";
+  });
   getSupabaseClient().then((client) => {
     if (client) refreshAuthState().catch(() => {});
   });
