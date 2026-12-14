@@ -33882,6 +33882,21 @@ const brandNames = {
 };
 let productOverrides = new Map();
 
+const PRODUCT_BADGES = {
+  sale: { text: "🔥 АКЦІЯ", className: "product-badge-sale" },
+  hit: { text: "⭐ ХІТ", className: "product-badge-hit" },
+  new: { text: "🆕 НОВИНКА", className: "product-badge-new" }
+};
+
+function createProductBadge(badge) {
+  const badgeData = PRODUCT_BADGES[badge];
+  if (!badgeData) return null;
+  const element = document.createElement("span");
+  element.className = `product-badge ${badgeData.className}`;
+  element.textContent = badgeData.text;
+  return element;
+}
+
 function applyProductOverrides(overrides) {
   productOverrides = new Map(overrides.map((override) => [String(override.product_id), override]));
   products.forEach((product) => {
@@ -33892,6 +33907,8 @@ function applyProductOverrides(overrides) {
     product.price = override.custom_price != null ? Number(override.custom_price) : product.defaultPrice;
     product.inStock = override.in_stock != null ? Boolean(override.in_stock) : product.defaultInStock;
     product.isHidden = Boolean(override.is_hidden);
+    product.badge = override.badge || null;
+    product.isPinned = Boolean(override.is_pinned);
   });
 }
 
@@ -33909,6 +33926,8 @@ async function loadProductOverrides() {
 
 const productGrid = document.getElementById("productGrid");
 let authState = null;
+let clientViewMode = sessionStorage.getItem("zoosvit-client-view-mode") === "true";
+document.body?.classList.toggle("client-view-mode", clientViewMode);
 
 if (productGrid) {
   const searchInput = document.getElementById("headerSearchInput");
@@ -33975,6 +33994,13 @@ if (productGrid) {
         <label>Ціна, грн<input name="customPrice" type="number" min="0" step="0.01" value="${override.custom_price ?? product.price ?? ""}"></label>
         <label class="product-editor-toggle"><input name="inStock" type="checkbox" ${override.in_stock ?? product.inStock ? "checked" : ""}>В наявності</label>
         <label class="product-editor-toggle"><input name="isHidden" type="checkbox" ${override.is_hidden ? "checked" : ""}>Приховати товар із вітрини</label>
+        <label>Бейдж<select name="badge">
+          <option value="">Без бейджа</option>
+          <option value="sale" ${override.badge === "sale" ? "selected" : ""}>🔥 АКЦІЯ</option>
+          <option value="hit" ${override.badge === "hit" ? "selected" : ""}>⭐ ХІТ</option>
+          <option value="new" ${override.badge === "new" ? "selected" : ""}>🆕 НОВИНКА</option>
+        </select></label>
+        <label class="product-editor-toggle"><input name="isPinned" type="checkbox" ${override.is_pinned ? "checked" : ""}>Закріпити товар на початку каталогу</label>
         <p class="form-message" data-editor-message></p>
         <button type="button" class="button button-green" data-editor-save>Зберегти</button>
       </div>`;
@@ -33991,7 +34017,9 @@ if (productGrid) {
         product_id: String(product.id),
         custom_price: customPrice === "" ? null : Number(customPrice),
         in_stock: modal.querySelector('[name="inStock"]').checked,
-        is_hidden: modal.querySelector('[name="isHidden"]').checked
+        is_hidden: modal.querySelector('[name="isHidden"]').checked,
+        badge: modal.querySelector('[name="badge"]').value || null,
+        is_pinned: modal.querySelector('[name="isPinned"]').checked
       };
       try {
         const client = await getSupabaseClient();
@@ -34002,6 +34030,8 @@ if (productGrid) {
         product.price = payload.custom_price ?? product.defaultPrice;
         product.inStock = payload.in_stock;
         product.isHidden = payload.is_hidden;
+        product.badge = payload.badge;
+        product.isPinned = payload.is_pinned;
         message.textContent = "Зміни збережено";
         message.className = "form-message success";
         renderProducts();
@@ -34067,6 +34097,9 @@ if (productGrid) {
     imageLink.append(image, info);
     card.append(imageLink);
 
+    const badge = createProductBadge(product.badge);
+    if (badge) card.appendChild(badge);
+
     const actions = document.createElement("div");
     actions.className = "product-actions";
     if (product.packaging?.length > 1) {
@@ -34095,7 +34128,7 @@ if (productGrid) {
     buyButton.disabled = product.inStock === false;
     actions.appendChild(buyButton);
     card.appendChild(actions);
-    if (authState?.profile.role === "sysadmin") {
+    if (authState?.profile.role === "sysadmin" && !clientViewMode) {
       const editButton = document.createElement("button");
       editButton.type = "button";
       editButton.className = "product-edit-button";
@@ -34114,7 +34147,7 @@ if (productGrid) {
     const selectedBrand = brandInputs.find((input) => input.checked)?.value || "all";
     const maxPrice = Number(priceRange.value);
     const filteredProducts = products.filter((product) => {
-      if (product.isHidden && authState?.profile.role !== "sysadmin") return false;
+      if (product.isHidden && (authState?.profile.role !== "sysadmin" || clientViewMode)) return false;
       const matchesType = selectedType === "all" || product.type === selectedType;
       const searchableText = `${product.title} ${product.description || ""}`.toLocaleLowerCase("uk");
       const matchesAudience = smallCollection
@@ -34128,11 +34161,18 @@ if (productGrid) {
     });
 
     const sort = productSort.value;
-    if (sort === "price-asc") filteredProducts.sort((a, b) => (a.price || 0) - (b.price || 0));
-    if (sort === "price-desc") filteredProducts.sort((a, b) => (b.price || 0) - (a.price || 0));
-    if (sort === "name-asc") filteredProducts.sort((a, b) => a.title.localeCompare(b.title, "uk"));
+    const sortProducts = (items) => {
+      if (sort === "price-asc") items.sort((a, b) => (a.price || 0) - (b.price || 0));
+      if (sort === "price-desc") items.sort((a, b) => (b.price || 0) - (a.price || 0));
+      if (sort === "name-asc") items.sort((a, b) => a.title.localeCompare(b.title, "uk"));
+    };
+    const pinnedProducts = filteredProducts.filter((product) => product.isPinned);
+    const regularProducts = filteredProducts.filter((product) => !product.isPinned);
+    sortProducts(pinnedProducts);
+    sortProducts(regularProducts);
+    const orderedProducts = pinnedProducts.concat(regularProducts);
 
-    productGrid.replaceChildren(...filteredProducts.map(createProductCard));
+    productGrid.replaceChildren(...orderedProducts.map(createProductCard));
     resultsLabel.textContent = `Знайдено товарів: ${filteredProducts.length}`;
     emptyState.hidden = filteredProducts.length > 0;
 
@@ -34159,6 +34199,7 @@ if (productGrid) {
   });
   searchInput.addEventListener("input", renderProducts);
   productSort.addEventListener("change", renderProducts);
+  document.addEventListener("zoosvit-client-view-change", renderProducts);
   resetFilters.addEventListener("click", () => {
     typeInputs.find((input) => input.value === "all").checked = true;
     audienceInputs.find((input) => input.value === "all").checked = true;
@@ -34241,6 +34282,8 @@ if (productDetail) {
     productType.textContent = typeNames[product.type] || "";
     productAudience.textContent = audienceNames[product.audience] || "";
     productBrand.textContent = brandNames[product.brand] || "";
+    const badge = createProductBadge(product.badge);
+    if (badge) productImage.parentElement.appendChild(badge);
     productBuyButton.disabled = false;
     productBuyButton.addEventListener("click", () => addToCart(product));
     productStock.className = `product-stock ${
@@ -34493,6 +34536,7 @@ function updateHeaderActions() {
   if (!headerActions) return;
   const accountLink = headerActions.querySelector("[data-account-link]");
   let adminLink = headerActions.querySelector("[data-admin-link]");
+  let clientViewButton = headerActions.querySelector("[data-client-view-button]");
   if (accountLink) {
     const accountName = authState?.profile.full_name?.trim();
     accountLink.textContent = authState ? (accountName || "Кабінет") : "Кабінет";
@@ -34509,6 +34553,33 @@ function updateHeaderActions() {
   } else if (adminLink) {
     adminLink.remove();
   }
+  if (authState?.profile.role === "sysadmin") {
+    if (!clientViewButton) {
+      clientViewButton = document.createElement("button");
+      clientViewButton.type = "button";
+      clientViewButton.className = "header-action header-client-view";
+      clientViewButton.dataset.clientViewButton = "";
+      clientViewButton.addEventListener("click", () => {
+        setClientViewMode(!clientViewMode);
+      });
+      headerActions.appendChild(clientViewButton);
+    }
+    clientViewButton.classList.toggle("active", clientViewMode);
+    clientViewButton.setAttribute("aria-pressed", String(clientViewMode));
+    clientViewButton.textContent = clientViewMode
+      ? "Вийти з перегляду клієнта"
+      : "👁️ Очима клієнта";
+  } else {
+    clientViewButton?.remove();
+  }
+}
+
+function setClientViewMode(enabled) {
+  clientViewMode = enabled;
+  sessionStorage.setItem("zoosvit-client-view-mode", String(enabled));
+  document.body?.classList.toggle("client-view-mode", enabled);
+  updateHeaderActions();
+  document.dispatchEvent(new CustomEvent("zoosvit-client-view-change"));
 }
 
 function initHeaderActions() {
@@ -34681,6 +34752,7 @@ async function signOut() {
   const client = await getSupabaseClient();
   if (client) await client.auth.signOut();
   localStorage.setItem(ZOOSVIT_AUTH_MODE_KEY, "session");
+  setClientViewMode(false);
   authState = null;
   updateHeaderActions();
   if (document.getElementById("accountPanel")) initAccountPage();
@@ -34830,7 +34902,7 @@ function initAccountPage() {
   }
 
   async function loadOwnerSummary(client) {
-    if (!authState || authState.profile.role !== "sysadmin" || !ownerPanel) return;
+    if (!authState || authState.profile.role !== "sysadmin" || clientViewMode || !ownerPanel) return;
     ownerPanel.hidden = false;
     let overridesCount = 0;
     let ordersCount = 0;
@@ -34896,13 +34968,22 @@ function initAccountPage() {
     document.getElementById("accountName").textContent = authState.profile.full_name || "Користувач";
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
-    ownerPanel.hidden = authState.profile.role !== "sysadmin";
+    ownerPanel.hidden = authState.profile.role !== "sysadmin" || clientViewMode;
     getSupabaseClient().then((client) => {
       if (!client) return;
       loadCustomerOrders(client);
       loadOwnerSummary(client);
     });
   }
+
+  document.addEventListener("zoosvit-client-view-change", () => {
+    ownerPanel.hidden = !authState || authState.profile.role !== "sysadmin" || clientViewMode;
+    if (!ownerPanel.hidden) {
+      getSupabaseClient().then((client) => {
+        if (client) loadOwnerSummary(client);
+      });
+    }
+  });
 
   getSupabaseClient().then((client) => {
     warning.hidden = Boolean(client);
@@ -34938,6 +35019,13 @@ async function initCheckoutPage() {
   const developerTestMode = document.getElementById("developerTestMode");
   const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
+
+  function updateDeveloperTestModeVisibility() {
+    if (!developerTestMode) return;
+    const isVisible = authState?.profile.role === "sysadmin" && !clientViewMode;
+    developerTestMode.hidden = !isVisible;
+    if (!isVisible && developerTestToggle) developerTestToggle.checked = false;
+  }
 
   function renderCart() {
     const cart = getStoredCart();
@@ -35130,14 +35218,13 @@ async function initCheckoutPage() {
 
   getSupabaseClient().then(() => refreshAuthState()).then(() => {
     if (!authState) return;
-    if (authState.profile.role === "sysadmin") {
-      developerTestMode.hidden = false;
-      developerTestToggle.addEventListener("change", renderCart);
-    }
+    updateDeveloperTestModeVisibility();
     getField("customerName").value = authState.profile.full_name || "";
     getField("phone").value = authState.profile.phone || "";
     getField("email").value = authState.user.email || "";
   }).catch(() => {});
+  developerTestToggle?.addEventListener("change", renderCart);
+  document.addEventListener("zoosvit-client-view-change", updateDeveloperTestModeVisibility);
   updateDelivery();
   updatePayment();
   renderCart();
