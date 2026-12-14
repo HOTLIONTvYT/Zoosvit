@@ -364,11 +364,12 @@ if (productGrid) {
   const mobileFilterButton = document.getElementById("mobileFilterButton");
   const mobileFilterClose = document.getElementById("mobileFilterClose");
   const mobileFilterApply = document.getElementById("mobileFilterApply");
+  const mobileFilterReset = document.getElementById("mobileFilterReset");
   const catalogFilters = document.getElementById("catalogFilters");
   let smallCollection = false;
 
   function initMobileFilterDrawer() {
-    if (!mobileFilterButton || !mobileFilterClose || !mobileFilterApply || !catalogFilters) return;
+    if (!mobileFilterButton || !mobileFilterClose || !mobileFilterApply || !mobileFilterReset || !catalogFilters) return;
     const mobileMedia = window.matchMedia("(max-width: 768px)");
     const closeDrawer = () => {
       catalogFilters.classList.remove("open");
@@ -394,6 +395,10 @@ if (productGrid) {
     mobileFilterButton.addEventListener("click", openDrawer);
     mobileFilterClose.addEventListener("click", closeDrawer);
     mobileFilterApply.addEventListener("click", closeDrawer);
+    mobileFilterReset.addEventListener("click", () => {
+      resetFilters.click();
+      closeDrawer();
+    });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && catalogFilters.classList.contains("open")) closeDrawer();
     });
@@ -499,7 +504,7 @@ if (productGrid) {
   searchInput.addEventListener("input", renderProducts);
   productSort.addEventListener("change", renderProducts);
   document.addEventListener("zoosvit-client-view-change", renderProducts);
-  resetFilters.addEventListener("click", () => {
+  function resetCatalogFilters() {
     typeInputs.find((input) => input.value === "all").checked = true;
     audienceInputs.find((input) => input.value === "all").checked = true;
     brandInputs.find((input) => input.value === "all").checked = true;
@@ -508,7 +513,8 @@ if (productGrid) {
     productSort.value = "default";
     updatePriceOutput();
     renderProducts();
-  });
+  }
+  resetFilters.addEventListener("click", resetCatalogFilters);
 
   initMobileFilterDrawer();
   updatePriceOutput();
