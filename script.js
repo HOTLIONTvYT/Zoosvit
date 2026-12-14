@@ -749,6 +749,18 @@ function isDirectorEmail(email) {
   return String(email || "").trim().toLowerCase() === ZOOSVIT_DIRECTOR_EMAIL;
 }
 
+async function cancelOrderInSupabase(client, orderId) {
+  const { error } = await client
+    .from("orders")
+    .update({ status: "Скасовано" })
+    .eq("id", orderId);
+  if (error) throw error;
+}
+
+function normalizeOrderStatus(status) {
+  return status === "Скасовано" ? "cancelled" : status;
+}
+
 function getStoredCart() {
   try {
     const parsed = JSON.parse(localStorage.getItem(ZOOSVIT_CART_KEY) || "[]");
@@ -1419,7 +1431,8 @@ function initAccountPage() {
       processing: "В роботі",
       shipped: "В роботі",
       completed: "Виконано",
-      cancelled: "Скасовано"
+      cancelled: "Скасовано",
+      "Скасовано": "Скасовано"
     }[status] || "Нове";
   }
 
@@ -1457,10 +1470,32 @@ function initAccountPage() {
         const total = document.createElement("strong");
         total.textContent = `${new Intl.NumberFormat("uk-UA").format(Number(order.total_price || 0))} грн`;
         const status = document.createElement("span");
-        status.className = `order-status order-status-${order.status || "new"}`;
+        const statusKey = normalizeOrderStatus(order.status) || "new";
+        status.className = `order-status order-status-${statusKey}`;
         status.textContent = orderStatusName(order.status);
         footer.append(total, status);
         card.append(date, items, footer);
+        if (statusKey === "new") {
+          const cancelButton = document.createElement("button");
+          cancelButton.type = "button";
+          cancelButton.className = "cancel-order-button";
+          cancelButton.textContent = "Скасувати замовлення";
+          cancelButton.addEventListener("click", async () => {
+            if (!window.confirm("Ви дійсно хочете скасувати це замовлення?")) return;
+            cancelButton.disabled = true;
+            try {
+              await cancelOrderInSupabase(client, order.id);
+              order.status = "Скасовано";
+              status.className = "order-status order-status-cancelled";
+              status.textContent = "Скасовано";
+              cancelButton.remove();
+            } catch (cancelError) {
+              cancelButton.disabled = false;
+              showError(customerOrdersMessage, cancelError);
+            }
+          });
+          card.append(cancelButton);
+        }
         customerOrdersList.append(card);
       });
     } catch (error) {
@@ -1605,6 +1640,7 @@ async function initCheckoutPage() {
   const deliveryDetails = document.getElementById("deliveryDetails");
   const pickupDetails = document.getElementById("selfPickupDetails");
   const developerTestMode = document.getElementById("developerTestMode");
+  let createdOrderId = null;
   const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
 
@@ -1807,6 +1843,7 @@ async function initCheckoutPage() {
       saveCart([]);
       renderCart();
       const orderNumber = data?.id || "";
+      createdOrderId = orderNumber;
       document.getElementById("checkoutSuccessTitle").textContent = `Замовлення №${orderNumber} прийнято! Оплата на рахунок ФОП`;
       document.getElementById("paymentTotal").textContent = `${new Intl.NumberFormat("uk-UA").format(order.total_price)} грн`;
       document.getElementById("paymentPurpose").textContent = `Оплата за зоотовари, замовлення №${orderNumber}`;
@@ -1842,6 +1879,24 @@ async function initCheckoutPage() {
       console.error("Не вдалося скопіювати IBAN:", error);
       button.textContent = "Не вдалося скопіювати";
       window.setTimeout(() => { button.textContent = "📋 Скопіювати IBAN"; }, 1600);
+    }
+  });
+
+  document.getElementById("cancelCheckoutOrder")?.addEventListener("click", async () => {
+    if (!createdOrderId || !window.confirm("Ви дійсно хочете скасувати це замовлення?")) return;
+    const button = document.getElementById("cancelCheckoutOrder");
+    const message = document.getElementById("checkoutCancellationMessage");
+    button.disabled = true;
+    try {
+      const client = await getSupabaseClient();
+      if (!client) throw new Error("Налаштуйте Supabase, щоб скасувати замовлення");
+      await cancelOrderInSupabase(client, createdOrderId);
+      message.textContent = `Замовлення №${createdOrderId} скасовано`;
+      message.className = "form-message success";
+      button.hidden = true;
+    } catch (cancelError) {
+      button.disabled = false;
+      showError(message, cancelError);
     }
   });
 
@@ -1913,7 +1968,8 @@ async function initAdminPage() {
       processing: "В обробці",
       shipped: "Відправлено",
       completed: "Виконано",
-      cancelled: "Скасовано"
+      cancelled: "Скасовано",
+      "Скасовано": "Скасовано"
     }[status] || "Нове";
   }
 
@@ -2291,6 +2347,7 @@ async function initAdminPage() {
       card.className = "admin-order";
       const items = Array.isArray(order.items) ? order.items : [];
       const testMarker = isTestOrder(order) ? '<span class="test-order-marker">[ТЕСТ РОЗРОБНИКА]</span>' : "";
+      const statusKey = normalizeOrderStatus(order.status) || "new";
       card.innerHTML = `
         <div><strong>Замовлення #${order.id}</strong><span>${order.customer_name || ""} · ${order.phone || ""}</span></div>
         <div><span>${items.map((item) => `${item.title} × ${item.quantity}`).join(", ")}</span>${testMarker}</div>
@@ -2301,11 +2358,12 @@ async function initAdminPage() {
             <option value="processing">В обробці</option>
             <option value="shipped">Відправлено</option>
             <option value="completed">Виконано</option>
-            <option value="cancelled">Скасовано</option>
+            <option value="Скасовано">Скасовано</option>
           </select>
+          <span class="admin-status-badge admin-status-${statusKey}" data-status-badge>${orderStatusName(order.status)}</span>
         </label>`;
       const select = card.querySelector("[data-status]");
-      select.value = order.status || "new";
+      select.value = statusKey === "cancelled" ? "Скасовано" : order.status || "new";
       select.addEventListener("change", () => updateStatus(order.id, select.value));
       list.append(card);
     });

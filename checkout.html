@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Оформлення — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=95">
+  <link rel="stylesheet" href="style.css?v=97">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -115,6 +115,8 @@
           <div><span>Призначення платежу</span><strong id="paymentPurpose">Оплата за зоотовари</strong></div>
         </div>
         <button class="button button-outline" id="copyIbanButton" type="button">📋 Скопіювати IBAN</button>
+        <button class="checkout-cancel-order" id="cancelCheckoutOrder" type="button">Скасувати це замовлення</button>
+        <p class="form-message" id="checkoutCancellationMessage" aria-live="polite"></p>
         <p class="payment-note">Після переказу коштів через Приват24 або Monobank ми одразу передамо замовлення на відправку.</p>
         <a class="button button-green" href="index.html">Повернутися до каталогу</a>
       </div>
@@ -129,6 +131,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=95"></script>
+  <script src="script.js?v=97"></script>
 </body>
 </html>
