@@ -1533,6 +1533,23 @@ h2, h3, p { margin-top: 0; }
   font-weight: 800;
   box-shadow: 0 5px 14px rgba(91,43,131,.16);
 }
+.account-role-badge {
+  margin-top: 10px;
+}
+.manager-role-badge {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 38px;
+  align-items: center;
+  padding: 8px 13px;
+  border: 1px solid #68a9bf;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #dff5ff, #1d6682);
+  color: #092f3d;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 5px 14px rgba(29,102,130,.16);
+}
 .test-order-marker { color: #b45309; font-weight: 700; }
 .admin-order {
   display: grid;

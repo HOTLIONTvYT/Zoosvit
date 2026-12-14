@@ -1271,9 +1271,15 @@ function initAccountPage() {
   }
 
   function renderAccountPanel() {
+    const roleBadge = document.getElementById("accountRoleBadge");
     if (!authState) {
       authPanel.hidden = false;
       accountPanel.hidden = true;
+      if (roleBadge) {
+        roleBadge.hidden = true;
+        roleBadge.textContent = "";
+        roleBadge.className = "account-role-badge";
+      }
       return;
     }
     authPanel.hidden = true;
@@ -1281,6 +1287,19 @@ function initAccountPage() {
     document.getElementById("accountName").textContent = authState.profile.full_name || "Користувач";
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
+    if (roleBadge) {
+      const isCreator = authState.profile.role === "sysadmin" || isCreatorEmail(authState.user.email);
+      const badge = isCreator
+        ? { text: "👑 Творець / Головний сисадмін", className: "creator-role-badge" }
+        : authState.profile.role === "manager"
+          ? { text: "🛡️ Менеджер магазину", className: "manager-role-badge" }
+          : null;
+      roleBadge.hidden = !badge;
+      roleBadge.textContent = badge?.text || "";
+      roleBadge.className = badge
+        ? `account-role-badge ${badge.className}`
+        : "account-role-badge";
+    }
     ownerPanel.hidden = authState.profile.role !== "sysadmin" || clientViewMode;
     getSupabaseClient().then((client) => {
       if (!client) return;
