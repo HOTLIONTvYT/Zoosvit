@@ -34593,6 +34593,13 @@ function initAccountPage() {
   const authPanel = document.getElementById("authPanel");
   const accountPanel = document.getElementById("accountPanel");
   const warning = document.getElementById("accountConfigWarning");
+  const profileEditForm = document.getElementById("profileEditForm");
+  const profileEditMessage = document.getElementById("profileEditMessage");
+  const ownerPanel = document.getElementById("ownerPanel");
+  const ownerMessage = document.getElementById("ownerMessage");
+  const customerOrdersPanel = document.getElementById("customerOrdersPanel");
+  const customerOrdersList = document.getElementById("customerOrdersList");
+  const customerOrdersMessage = document.getElementById("customerOrdersMessage");
   const tabs = Array.from(document.querySelectorAll("[data-auth-tab]"));
   const forms = Array.from(document.querySelectorAll("[data-auth-form]"));
 
@@ -34600,11 +34607,6 @@ function initAccountPage() {
     tabs.forEach((item) => item.classList.toggle("active", item === tab));
     forms.forEach((form) => form.hidden = form.dataset.authForm !== tab.dataset.authTab);
   }));
-
-  function setMessage(message, text, type) {
-    message.textContent = text;
-    message.className = `form-message ${type}`;
-  }
 
   document.getElementById("loginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -34638,6 +34640,117 @@ function initAccountPage() {
 
   document.getElementById("logoutButton")?.addEventListener("click", signOut);
 
+  function setMessage(message, text, type) {
+    message.textContent = text;
+    message.className = `form-message ${type}`;
+  }
+
+  function formatOrderDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "Дата уточнюється"
+      : new Intl.DateTimeFormat("uk-UA", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  }
+
+  function orderStatusName(status) {
+    return {
+      new: "Нове",
+      processing: "В роботі",
+      shipped: "В роботі",
+      completed: "Виконано",
+      cancelled: "Скасовано"
+    }[status] || "Нове";
+  }
+
+  async function loadCustomerOrders(client) {
+    if (!authState || !customerOrdersPanel || !customerOrdersList) return;
+    customerOrdersPanel.hidden = !["user", "manager"].includes(authState.profile.role);
+    if (customerOrdersPanel.hidden) return;
+    customerOrdersMessage.textContent = "Завантаження замовлень...";
+    customerOrdersList.replaceChildren();
+    try {
+      const { data, error } = await client
+        .from("orders")
+        .select("*")
+        .eq("customer_email", authState.user.email)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      const orders = data || [];
+      if (!orders.length) {
+        customerOrdersMessage.textContent = "У вас ще немає замовлень.";
+        return;
+      }
+      customerOrdersMessage.textContent = "";
+      orders.forEach((order) => {
+        const card = document.createElement("article");
+        card.className = "order-history-card";
+        const date = document.createElement("span");
+        date.className = "order-history-date";
+        date.textContent = formatOrderDate(order.created_at);
+        const items = document.createElement("p");
+        items.textContent = (Array.isArray(order.items) ? order.items : [])
+          .map((item) => `${item.title || "Товар"} × ${item.quantity || 1}`)
+          .join(", ") || "Склад замовлення уточнюється";
+        const footer = document.createElement("div");
+        footer.className = "order-history-footer";
+        const total = document.createElement("strong");
+        total.textContent = `${new Intl.NumberFormat("uk-UA").format(Number(order.total_price || 0))} грн`;
+        const status = document.createElement("span");
+        status.className = `order-status order-status-${order.status || "new"}`;
+        status.textContent = orderStatusName(order.status);
+        footer.append(total, status);
+        card.append(date, items, footer);
+        customerOrdersList.append(card);
+      });
+    } catch (error) {
+      customerOrdersMessage.textContent = error.message || "Не вдалося завантажити замовлення";
+      customerOrdersMessage.className = "form-message error";
+    }
+  }
+
+  async function loadOwnerSummary(client) {
+    if (!authState || authState.profile.role !== "sysadmin" || !ownerPanel) return;
+    ownerPanel.hidden = false;
+    try {
+      const [overridesResult, ordersResult] = await Promise.all([
+        client.from("product_overrides").select("id", { count: "exact", head: true }),
+        client.from("orders").select("id", { count: "exact", head: true }).in("status", ["new", "processing", "shipped"])
+      ]);
+      if (overridesResult.error) throw overridesResult.error;
+      if (ordersResult.error) throw ordersResult.error;
+      document.getElementById("overridesCount").textContent = String(overridesResult.count ?? 0);
+      document.getElementById("activeOrdersCount").textContent = String(ordersResult.count ?? 0);
+    } catch (error) {
+      setMessage(ownerMessage, error.message || "Не вдалося завантажити зведення", "error");
+    }
+  }
+
+  async function deleteTestOrders(client) {
+    setMessage(ownerMessage, "Пошук тестових замовлень...", "pending");
+    try {
+      const { data, error } = await client
+        .from("orders")
+        .select("id,total_price,customer_name,items");
+      if (error) throw error;
+      const ids = (data || [])
+        .filter((order) => (order.total_price !== null && order.total_price !== ""
+          && Number(order.total_price) === 0)
+          || String(order.customer_name || "").includes("[ТЕСТ РОЗРОБНИКА]")
+          || (Array.isArray(order.items) && order.items.some((item) => item.test_marker)))
+        .map((order) => order.id);
+      if (!ids.length) {
+        setMessage(ownerMessage, "Тестових замовлень не знайдено", "success");
+        return;
+      }
+      const { error: deleteError } = await client.from("orders").delete().in("id", ids);
+      if (deleteError) throw deleteError;
+      setMessage(ownerMessage, `Видалено тестових замовлень: ${ids.length}`, "success");
+      await loadOwnerSummary(client);
+    } catch (error) {
+      setMessage(ownerMessage, error.message || "Не вдалося видалити тестові замовлення", "error");
+    }
+  }
+
   function renderAccountPanel() {
     if (!authState) {
       authPanel.hidden = false;
@@ -34650,7 +34763,23 @@ function initAccountPage() {
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
     const roleNames = { sysadmin: "Сисадмін", manager: "Менеджер", user: "Покупець", banned: "Заблоковано" };
-    document.getElementById("accountRole").textContent = roleNames[authState.profile.role] || "Користувач";
+    const roleElement = document.getElementById("accountRole");
+    const isCreator = isCreatorEmail(authState.user.email);
+    roleElement.className = isCreator ? "creator-role-badge" : "";
+    roleElement.textContent = isCreator
+      ? "👑 Творець / Головний сисадмін"
+      : (roleNames[authState.profile.role] || "Користувач");
+    profileEditForm.hidden = !isCreator;
+    if (isCreator) {
+      document.getElementById("profileName").value = authState.profile.full_name || "";
+      document.getElementById("profilePhone").value = authState.profile.phone || "";
+    }
+    ownerPanel.hidden = authState.profile.role !== "sysadmin";
+    getSupabaseClient().then((client) => {
+      if (!client) return;
+      loadCustomerOrders(client);
+      loadOwnerSummary(client);
+    });
   }
 
   getSupabaseClient().then((client) => {
@@ -34660,6 +34789,30 @@ function initAccountPage() {
       warning.hidden = false;
     });
     else renderAccountPanel();
+  });
+
+  profileEditForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setMessage(profileEditMessage, "Збереження...", "pending");
+    try {
+      const client = await getSupabaseClient();
+      if (!client) throw new Error("Supabase не налаштовано");
+      const { error } = await client.from("profiles").update({
+        full_name: document.getElementById("profileName").value.trim(),
+        phone: document.getElementById("profilePhone").value.trim()
+      }).eq("id", authState.user.id);
+      if (error) throw error;
+      await refreshAuthState();
+      renderAccountPanel();
+      setMessage(profileEditMessage, "Профіль оновлено", "success");
+    } catch (error) {
+      setMessage(profileEditMessage, error.message || "Не вдалося оновити профіль", "error");
+    }
+  });
+
+  document.getElementById("deleteTestOrders")?.addEventListener("click", async () => {
+    const client = await getSupabaseClient();
+    if (client) await deleteTestOrders(client);
   });
 }
 
@@ -34766,10 +34919,10 @@ async function initCheckoutPage() {
     if (!items.length) return;
     const order = {
       customer_name: getField("customerName").value.trim(),
-      phone: getField("phone").value.trim(),
-      email: getField("email").value.trim(),
+      customer_phone: getField("phone").value.trim(),
+      customer_email: getField("email").value.trim(),
       items,
-      total: testMode ? 0 : items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0),
+      total_price: testMode ? 0 : items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0),
       delivery_method: getField("deliveryMethod").value,
       delivery_details: getField("deliveryMethod").value === "nova-posta"
         ? { city: getField("city").value.trim(), type: getField("novaPostaType").value, branch: getField("branch").value.trim() }
@@ -34863,13 +35016,13 @@ async function initAdminPage() {
           && date.getMonth() === now.getMonth()
           && date.getDate() === now.getDate();
       })
-      .reduce((sum, order) => sum + Number(order.total || 0), 0);
+      .reduce((sum, order) => sum + Number(order.total_price || 0), 0);
     const monthRevenue = completed
       .filter((order) => {
         const date = new Date(order.created_at);
         return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
       })
-      .reduce((sum, order) => sum + Number(order.total || 0), 0);
+      .reduce((sum, order) => sum + Number(order.total_price || 0), 0);
     const productCounts = new Map();
     completed.forEach((order) => {
       (Array.isArray(order.items) ? order.items : []).forEach((item) => {
@@ -34974,7 +35127,7 @@ async function initAdminPage() {
       card.innerHTML = `
         <div><strong>Замовлення #${order.id}</strong><span>${order.customer_name || ""} · ${order.phone || ""}</span></div>
         <div><span>${items.map((item) => `${item.title} × ${item.quantity}`).join(", ")}</span>${testMarker}</div>
-        <div><strong>${Number(order.total || 0)} грн</strong><span>${order.delivery_method || ""} · ${order.payment_method || ""}</span></div>
+        <div><strong>${Number(order.total_price || 0)} грн</strong><span>${order.delivery_method || ""} · ${order.payment_method || ""}</span></div>
         <label>Статус
           <select data-status>
             <option value="new">Нове</option>

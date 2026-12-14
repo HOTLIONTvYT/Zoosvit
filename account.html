@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Кабінет — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="style.css?v=68">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -68,8 +68,33 @@
           <div><dt>Телефон</dt><dd id="accountPhone"></dd></div>
           <div><dt>Роль</dt><dd id="accountRole"></dd></div>
         </dl>
+        <form id="profileEditForm" class="profile-edit-form" hidden>
+          <h3>Редагувати профіль</h3>
+          <label>Ім’я<input id="profileName" name="profileName" autocomplete="name" required></label>
+          <label>Телефон<input id="profilePhone" name="profilePhone" type="tel" autocomplete="tel" required></label>
+          <button class="button button-green" type="submit">Зберегти зміни</button>
+          <p class="form-message" id="profileEditMessage" aria-live="polite"></p>
+        </form>
         <button class="button button-outline" id="logoutButton" type="button">Вийти</button>
       </div>
+      <section class="account-card owner-panel" id="ownerPanel" hidden>
+        <span class="eyebrow">VIP-доступ</span>
+        <h2>Привілеї та пульт власника</h2>
+        <div class="owner-actions">
+          <a class="button button-green" href="admin.html">Перейти в адмін-панель</a>
+          <button class="button button-outline" id="deleteTestOrders" type="button">Видалити всі тестові замовлення</button>
+        </div>
+        <div class="owner-summary">
+          <div class="owner-stat"><span>Змінено вручну товарів</span><strong id="overridesCount">—</strong></div>
+          <div class="owner-stat"><span>Активних замовлень у роботі</span><strong id="activeOrdersCount">—</strong></div>
+        </div>
+        <p class="form-message" id="ownerMessage" aria-live="polite"></p>
+      </section>
+      <section class="account-card customer-orders" id="customerOrdersPanel" hidden>
+        <h2>Мої замовлення</h2>
+        <p class="form-message" id="customerOrdersMessage" aria-live="polite"></p>
+        <div id="customerOrdersList"></div>
+      </section>
     </section>
   </main>
   <footer class="site-footer">
@@ -80,6 +105,6 @@
     </div>
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
-  <script src="script.js?v=66"></script>
+  <script src="script.js?v=68"></script>
 </body>
 </html>
