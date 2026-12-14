@@ -749,12 +749,12 @@ function isDirectorEmail(email) {
   return String(email || "").trim().toLowerCase() === ZOOSVIT_DIRECTOR_EMAIL;
 }
 
-async function cancelOrderInSupabase(client, orderId) {
-  const { error } = await client
-    .from("orders")
-    .update({ status: "Скасовано" })
-    .eq("id", orderId);
+async function cancelOrderInSupabase(orderId) {
+  const { data, error } = await supabaseClient.rpc("cancel_order_by_id", {
+    p_order_id: orderId
+  });
   if (error) throw error;
+  return data === true;
 }
 
 function normalizeOrderStatus(status) {
@@ -1484,11 +1484,14 @@ function initAccountPage() {
             if (!window.confirm("Ви дійсно хочете скасувати це замовлення?")) return;
             cancelButton.disabled = true;
             try {
-              await cancelOrderInSupabase(client, order.id);
+              const cancelled = await cancelOrderInSupabase(order.id);
+              if (!cancelled) throw new Error("Не вдалося скасувати замовлення");
               order.status = "Скасовано";
               status.className = "order-status order-status-cancelled";
               status.textContent = "Скасовано";
               cancelButton.remove();
+              customerOrdersMessage.textContent = "Замовлення успішно скасовано";
+              customerOrdersMessage.className = "form-message success";
             } catch (cancelError) {
               cancelButton.disabled = false;
               showError(customerOrdersMessage, cancelError);
@@ -1890,8 +1893,9 @@ async function initCheckoutPage() {
     try {
       const client = await getSupabaseClient();
       if (!client) throw new Error("Налаштуйте Supabase, щоб скасувати замовлення");
-      await cancelOrderInSupabase(client, createdOrderId);
-      message.textContent = `Замовлення №${createdOrderId} скасовано`;
+      const cancelled = await cancelOrderInSupabase(createdOrderId);
+      if (!cancelled) throw new Error("Не вдалося скасувати замовлення");
+      message.textContent = "Замовлення успішно скасовано";
       message.className = "form-message success";
       button.hidden = true;
     } catch (cancelError) {
