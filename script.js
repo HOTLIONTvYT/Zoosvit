@@ -33857,8 +33857,10 @@ const brandNames = {
   viyo: "Viyo"
 };
 const productGrid = document.getElementById("productGrid");
+let authState = null;
 
 if (productGrid) {
+  let productOverrides = new Map();
   const searchInput = document.getElementById("productSearch");
   const typeInputs = Array.from(document.querySelectorAll('input[name="productType"]'));
   const audienceInputs = Array.from(document.querySelectorAll('input[name="audience"]'));
@@ -33871,6 +33873,84 @@ if (productGrid) {
   const emptyTitle = document.getElementById("emptyTitle");
   const emptyMessage = document.getElementById("emptyMessage");
   const resultsLabel = document.getElementById("resultsLabel");
+
+  function applyProductOverrides(overrides) {
+    productOverrides = new Map(overrides.map((override) => [String(override.product_id), override]));
+    products.forEach((product) => {
+      if (product.defaultPrice === undefined) product.defaultPrice = product.price;
+      if (product.defaultInStock === undefined) product.defaultInStock = product.inStock;
+      const override = productOverrides.get(String(product.id));
+      if (!override) return;
+      product.price = override.custom_price != null ? Number(override.custom_price) : product.defaultPrice;
+      product.inStock = override.in_stock != null ? Boolean(override.in_stock) : product.defaultInStock;
+      product.isHidden = Boolean(override.is_hidden);
+    });
+  }
+
+  async function loadProductOverrides() {
+    try {
+      const client = await getSupabaseClient();
+      if (!client) return;
+      const { data, error } = await client.from("product_overrides").select("*");
+      if (error) throw error;
+      applyProductOverrides(data || []);
+    } catch (error) {
+      console.error("Не вдалося завантажити product_overrides:", error);
+    }
+  }
+
+  function openProductEditor(product) {
+    const existing = document.getElementById("productEditorModal");
+    existing?.remove();
+    const override = productOverrides.get(String(product.id)) || {};
+    const modal = document.createElement("div");
+    modal.id = "productEditorModal";
+    modal.className = "product-editor-modal";
+    modal.innerHTML = `
+      <div class="product-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="productEditorTitle">
+        <button type="button" class="product-editor-close" aria-label="Закрити">×</button>
+        <h2 id="productEditorTitle">Редагування товару</h2>
+        <p>${product.title}</p>
+        <label>Ціна, грн<input name="customPrice" type="number" min="0" step="0.01" value="${override.custom_price ?? product.price ?? ""}"></label>
+        <label class="product-editor-toggle"><input name="inStock" type="checkbox" ${override.in_stock ?? product.inStock ? "checked" : ""}>В наявності</label>
+        <label class="product-editor-toggle"><input name="isHidden" type="checkbox" ${override.is_hidden ? "checked" : ""}>Приховати товар із вітрини</label>
+        <p class="form-message" data-editor-message></p>
+        <button type="button" class="button button-green" data-editor-save>Зберегти</button>
+      </div>`;
+    document.body.append(modal);
+    const close = () => modal.remove();
+    modal.querySelector(".product-editor-close").addEventListener("click", close);
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) close();
+    });
+    modal.querySelector("[data-editor-save]").addEventListener("click", async () => {
+      const message = modal.querySelector("[data-editor-message]");
+      const customPrice = modal.querySelector('[name="customPrice"]').value;
+      const payload = {
+        product_id: String(product.id),
+        custom_price: customPrice === "" ? null : Number(customPrice),
+        in_stock: modal.querySelector('[name="inStock"]').checked,
+        is_hidden: modal.querySelector('[name="isHidden"]').checked
+      };
+      try {
+        const client = await getSupabaseClient();
+        if (!client) throw new Error("Supabase не налаштовано");
+        const { error } = await client.from("product_overrides").upsert(payload, { onConflict: "product_id" });
+        if (error) throw error;
+        productOverrides.set(String(product.id), payload);
+        product.price = payload.custom_price ?? product.defaultPrice;
+        product.inStock = payload.in_stock;
+        product.isHidden = payload.is_hidden;
+        message.textContent = "Зміни збережено";
+        message.className = "form-message success";
+        renderProducts();
+        window.setTimeout(close, 550);
+      } catch (error) {
+        message.textContent = error.message || "Не вдалося зберегти";
+        message.className = "form-message error";
+      }
+    });
+  }
 
   function createProductCard(product) {
     const card = document.createElement("article");
@@ -33912,7 +33992,7 @@ if (productGrid) {
     title.textContent = product.title;
     const price = document.createElement("p");
     price.className = "product-price";
-    price.textContent = product.price ? `${product.price} грн` : "Ціна уточнюється";
+    price.textContent = product.price != null ? `${product.price} грн` : "Ціна уточнюється";
     const stock = document.createElement("p");
     const stockState = product.inStock === true ? "in-stock" : product.inStock === false ? "out-of-stock" : "stock-unknown";
     stock.className = `stock ${stockState}`;
@@ -33952,8 +34032,18 @@ if (productGrid) {
     buyButton.addEventListener("click", () => {
       addToCart(product);
     });
+    buyButton.disabled = product.inStock === false;
     actions.appendChild(buyButton);
     card.appendChild(actions);
+    if (authState?.profile.role === "sysadmin") {
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "product-edit-button";
+      editButton.textContent = "✏️";
+      editButton.setAttribute("aria-label", `Редагувати товар ${product.title}`);
+      editButton.addEventListener("click", () => openProductEditor(product));
+      card.appendChild(editButton);
+    }
     return card;
   }
 
@@ -33964,6 +34054,7 @@ if (productGrid) {
     const selectedBrand = brandInputs.find((input) => input.checked)?.value || "all";
     const maxPrice = Number(priceRange.value);
     const filteredProducts = products.filter((product) => {
+      if (product.isHidden && authState?.profile.role !== "sysadmin") return false;
       const matchesType = selectedType === "all" || product.type === selectedType;
       const matchesAudience = selectedAudience === "all"
         || product.audience === selectedAudience
@@ -34019,6 +34110,12 @@ if (productGrid) {
 
   updatePriceOutput();
   renderProducts();
+  loadProductOverrides().then(() => {
+    renderProducts();
+    return refreshAuthState();
+  }).then(renderProducts).catch((error) => {
+    console.error(error);
+  });
 }
 
 const productDetail = document.getElementById("productDetail");
@@ -34140,7 +34237,6 @@ const ZOOSVIT_AUTH_MODE_KEY = "zoosvit-auth-mode";
 const ZOOSVIT_LOCAL_ORDERS_KEY = "zoosvit-local-orders";
 let supabaseClient = null;
 let supabaseLoadPromise = null;
-let authState = null;
 
 function getStoredCart() {
   try {
@@ -34263,12 +34359,18 @@ async function refreshAuthState() {
     return null;
   }
   const profile = await fetchProfile(client, session.user);
+  if (profile.role === "banned") {
+    await client.auth.signOut();
+    authState = null;
+    updateHeaderActions();
+    return null;
+  }
   authState = {
     session,
     user: session.user,
     profile: {
       ...profile,
-      role: profile.role === "sysadmin" ? "sysadmin" : "user"
+      role: ["sysadmin", "manager", "banned", "user"].includes(profile.role) ? profile.role : "user"
     }
   };
   updateHeaderActions();
@@ -34284,13 +34386,13 @@ function updateHeaderActions() {
     const accountName = authState?.profile.full_name?.trim();
     accountLink.textContent = authState ? (accountName || "Кабінет") : "Увійти / Зареєструватися";
   }
-  if (authState?.profile.role === "sysadmin") {
+  if (authState?.profile.role === "sysadmin" || authState?.profile.role === "manager") {
     if (!adminLink) {
       adminLink = document.createElement("a");
       adminLink.className = "header-action header-admin";
       adminLink.dataset.adminLink = "";
       adminLink.href = "admin.html";
-      adminLink.textContent = "Панель сисадміна";
+      adminLink.textContent = authState.profile.role === "sysadmin" ? "Панель сисадміна" : "Панель менеджера";
       headerActions.appendChild(adminLink);
     }
   } else if (adminLink) {
@@ -34354,6 +34456,10 @@ async function signIn(email, password) {
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   const profile = await fetchProfile(client, data.user);
+  if (profile.role === "banned") {
+    await client.auth.signOut();
+    throw new Error("Ваш акаунт заблоковано");
+  }
   if (profile.role === "sysadmin") {
     await setAuthMode("sysadmin");
   } else {
@@ -34403,17 +34509,22 @@ function initAccountPage() {
     forms.forEach((form) => form.hidden = form.dataset.authForm !== tab.dataset.authTab);
   }));
 
+  function setMessage(message, text, type) {
+    message.textContent = text;
+    message.className = `form-message ${type}`;
+  }
+
   document.getElementById("loginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     const message = document.getElementById("loginMessage");
-    message.textContent = "Вхід...";
+    setMessage(message, "Вхід...", "pending");
     try {
       await signIn(form.email.value.trim(), form.password.value);
-      message.textContent = "Вхід успішний";
+      setMessage(message, "Вхід успішний", "success");
       renderAccountPanel();
     } catch (error) {
-      message.textContent = error.message || "Помилка входу";
+      setMessage(message, error.message || "Помилка входу", "error");
     }
   });
 
@@ -34421,15 +34532,15 @@ function initAccountPage() {
     event.preventDefault();
     const form = event.currentTarget;
     const message = document.getElementById("registerMessage");
-    message.textContent = "Реєстрація...";
+    setMessage(message, "Реєстрація...", "pending");
     try {
       const data = await signUp(form.name.value.trim(), form.phone.value.trim(), form.email.value.trim(), form.password.value);
-      message.textContent = data.session
+      setMessage(message, data.session
         ? "Реєстрація успішна"
-        : "Реєстрація успішна. Підтвердьте Email за листом.";
+        : "Реєстрація успішна. Підтвердьте Email за листом.", "success");
       renderAccountPanel();
     } catch (error) {
-      message.textContent = error.message || "Помилка реєстрації";
+      setMessage(message, error.message || "Помилка реєстрації", "error");
     }
   });
 
@@ -34446,7 +34557,8 @@ function initAccountPage() {
     document.getElementById("accountName").textContent = authState.profile.full_name || "Користувач";
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
-    document.getElementById("accountRole").textContent = authState.profile.role === "sysadmin" ? "Сисадмін" : "Користувач";
+    const roleNames = { sysadmin: "Сисадмін", manager: "Менеджер", user: "Покупець", banned: "Заблоковано" };
+    document.getElementById("accountRole").textContent = roleNames[authState.profile.role] || "Користувач";
   }
 
   getSupabaseClient().then((client) => {
@@ -34469,6 +34581,8 @@ function initCheckoutPage() {
   const deliveryDetails = document.getElementById("novaPostaDetails");
   const pickupDetails = document.getElementById("selfPickupDetails");
   const cardDetails = document.getElementById("cardDetails");
+  const developerTestMode = document.getElementById("developerTestMode");
+  const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
 
   function renderCart() {
@@ -34502,7 +34616,9 @@ function initCheckoutPage() {
       row.querySelector("[data-remove]").addEventListener("click", () => removeItem(product.id));
       itemsContainer.append(row);
     });
-    const total = items.reduce((sum, item) => sum + (Number(item.product.price) || 0) * item.quantity, 0);
+    const total = developerTestToggle?.checked
+      ? 0
+      : items.reduce((sum, item) => sum + (Number(item.product.price) || 0) * item.quantity, 0);
     totalElement.textContent = `${new Intl.NumberFormat("uk-UA").format(total)} грн`;
   }
 
@@ -34546,9 +34662,16 @@ function initCheckoutPage() {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const cart = getStoredCart();
+    const testMode = Boolean(developerTestToggle?.checked);
     const items = cart.map((entry) => {
       const product = products.find((item) => item.id === entry.id);
-      return product ? { id: product.id, title: product.title, price: product.price, quantity: entry.quantity } : null;
+      return product ? {
+        id: product.id,
+        title: product.title,
+        price: product.price,
+        quantity: entry.quantity,
+        ...(testMode ? { test_marker: "[ТЕСТ РОЗРОБНИКА]" } : {})
+      } : null;
     }).filter(Boolean);
     if (!items.length) return;
     const order = {
@@ -34556,7 +34679,7 @@ function initCheckoutPage() {
       phone: getField("phone").value.trim(),
       email: getField("email").value.trim(),
       items,
-      total: items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0),
+      total: testMode ? 0 : items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0),
       delivery_method: getField("deliveryMethod").value,
       delivery_details: getField("deliveryMethod").value === "nova-posta"
         ? { city: getField("city").value.trim(), type: getField("novaPostaType").value, branch: getField("branch").value.trim() }
@@ -34597,6 +34720,10 @@ function initCheckoutPage() {
 
   getSupabaseClient().then(() => refreshAuthState()).then(() => {
     if (!authState) return;
+    if (authState.profile.role === "sysadmin") {
+      developerTestMode.hidden = false;
+      developerTestToggle.addEventListener("change", renderCart);
+    }
     getField("customerName").value = authState.profile.full_name || "";
     getField("phone").value = authState.profile.phone || "";
     getField("email").value = authState.user.email || "";
@@ -34610,13 +34737,29 @@ async function initAdminPage() {
   const adminPage = document.getElementById("adminPage");
   if (!adminPage) return;
   const list = document.getElementById("adminOrders");
+  const analytics = document.getElementById("adminAnalytics");
+  const users = document.getElementById("adminUsers");
   const errorBox = document.getElementById("adminError");
+  const tabs = Array.from(document.querySelectorAll("[data-admin-tab]"));
+  const panels = Array.from(document.querySelectorAll("[data-admin-panel]"));
   const client = await getSupabaseClient();
   await refreshAuthState();
-  if (authState?.profile.role !== "sysadmin") {
+  const role = authState?.profile.role;
+  if (role !== "sysadmin" && role !== "manager") {
     window.location.replace("account.html");
     return;
   }
+  if (role === "manager") {
+    document.querySelectorAll("[data-sysadmin-only]").forEach((button) => {
+      button.hidden = true;
+    });
+  }
+  tabs.forEach((tab) => tab.addEventListener("click", () => {
+    tabs.forEach((item) => item.classList.toggle("active", item === tab));
+    panels.forEach((panel) => {
+      panel.hidden = panel.dataset.adminPanel !== tab.dataset.adminTab;
+    });
+  }));
   let orders = [];
   try {
     if (client) {
@@ -34630,6 +34773,91 @@ async function initAdminPage() {
     errorBox.textContent = error.message;
     errorBox.hidden = false;
     return;
+  }
+
+  function isTestOrder(order) {
+    return Boolean(order.is_test || order.test_marker || (Array.isArray(order.items) && order.items.some((item) => item.test_marker)));
+  }
+
+  function renderAnalytics() {
+    const completed = orders.filter((order) => order.status === "completed" && !isTestOrder(order));
+    const now = new Date();
+    const todayRevenue = completed
+      .filter((order) => {
+        const date = new Date(order.created_at);
+        return date.getFullYear() === now.getFullYear()
+          && date.getMonth() === now.getMonth()
+          && date.getDate() === now.getDate();
+      })
+      .reduce((sum, order) => sum + Number(order.total || 0), 0);
+    const monthRevenue = completed
+      .filter((order) => {
+        const date = new Date(order.created_at);
+        return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+      })
+      .reduce((sum, order) => sum + Number(order.total || 0), 0);
+    const productCounts = new Map();
+    completed.forEach((order) => {
+      (Array.isArray(order.items) ? order.items : []).forEach((item) => {
+        const key = item.id || item.title;
+        const current = productCounts.get(key) || { title: item.title || "Товар", quantity: 0 };
+        current.quantity += Number(item.quantity || 0);
+        productCounts.set(key, current);
+      });
+    });
+    const topProducts = Array.from(productCounts.values())
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 3);
+    const formatMoney = (value) => `${new Intl.NumberFormat("uk-UA").format(value)} грн`;
+    analytics.innerHTML = `
+      <div class="analytics-grid">
+        <article class="analytics-card"><span>Виручка за сьогодні</span><strong>${formatMoney(todayRevenue)}</strong></article>
+        <article class="analytics-card"><span>Виручка за поточний місяць</span><strong>${formatMoney(monthRevenue)}</strong></article>
+        <article class="analytics-card"><span>Виконані замовлення</span><strong>${completed.length}</strong></article>
+        <article class="analytics-card analytics-top"><span>Топ-3 товари</span><ol>${topProducts.length
+          ? topProducts.map((item) => `<li>${item.title} — ${item.quantity} шт.</li>`).join("")
+          : "<li>Поки немає продажів</li>"}</ol></article>
+      </div>`;
+  }
+
+  async function renderUsers() {
+    if (role !== "sysadmin") return;
+    users.innerHTML = '<p class="empty-admin">Завантаження користувачів...</p>';
+    try {
+      const { data, error } = await client.from("profiles").select("id,full_name,email,phone,role").order("full_name");
+      if (error) throw error;
+      users.replaceChildren();
+      (data || []).forEach((profile) => {
+        const card = document.createElement("article");
+        card.className = "admin-user";
+        card.innerHTML = `
+          <div><strong>${profile.full_name || profile.email || "Користувач"}</strong><span>${profile.email || ""} · ${profile.phone || ""}</span></div>
+          <label>Роль
+            <select data-role>
+              <option value="user">Покупець</option>
+              <option value="manager">Менеджер</option>
+              <option value="banned">Заблокувати</option>
+            </select>
+          </label>`;
+        const select = card.querySelector("[data-role]");
+        select.value = profile.role || "user";
+        select.addEventListener("change", async () => {
+          try {
+            const { error } = await client.from("profiles").update({ role: select.value }).eq("id", profile.id);
+            if (error) throw error;
+            profile.role = select.value;
+          } catch (updateError) {
+            errorBox.textContent = updateError.message;
+            errorBox.hidden = false;
+          }
+        });
+        users.append(card);
+      });
+      if (!data?.length) users.innerHTML = '<p class="empty-admin">Користувачів немає.</p>';
+    } catch (fetchError) {
+      errorBox.textContent = fetchError.message;
+      errorBox.hidden = false;
+    }
   }
 
   async function updateStatus(id, status) {
@@ -34646,6 +34874,7 @@ async function initAdminPage() {
       const order = orders.find((item) => item.id === id);
       if (order) order.status = status;
       render();
+      if (role === "sysadmin") renderAnalytics();
     } catch (error) {
       errorBox.textContent = error.message;
       errorBox.hidden = false;
@@ -34662,9 +34891,10 @@ async function initAdminPage() {
       const card = document.createElement("article");
       card.className = "admin-order";
       const items = Array.isArray(order.items) ? order.items : [];
+      const testMarker = isTestOrder(order) ? '<span class="test-order-marker">[ТЕСТ РОЗРОБНИКА]</span>' : "";
       card.innerHTML = `
         <div><strong>Замовлення #${order.id}</strong><span>${order.customer_name || ""} · ${order.phone || ""}</span></div>
-        <div><span>${items.map((item) => `${item.title} × ${item.quantity}`).join(", ")}</span></div>
+        <div><span>${items.map((item) => `${item.title} × ${item.quantity}`).join(", ")}</span>${testMarker}</div>
         <div><strong>${Number(order.total || 0)} грн</strong><span>${order.delivery_method || ""} · ${order.payment_method || ""}</span></div>
         <label>Статус
           <select data-status>
@@ -34682,6 +34912,10 @@ async function initAdminPage() {
     });
   }
   render();
+  if (role === "sysadmin") {
+    renderAnalytics();
+    renderUsers();
+  }
 }
 
 function initZooSvitShop() {

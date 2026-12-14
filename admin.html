@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Панель сисадміна — ZooSvit</title>
+  <title>Панель адміністрування — ZooSvit</title>
   <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
@@ -23,13 +23,20 @@
   </header>
   <main class="shop-page" id="adminPage">
     <section class="page-hero">
-      <span class="eyebrow">Сисадмін</span>
+      <span class="eyebrow">Адмін-панель</span>
       <h1>Панель замовлень</h1>
       <p>Перегляд усіх замовлень та зміна статусів.</p>
     </section>
     <section class="container admin-layout">
       <p class="form-message" id="adminError" hidden></p>
-      <div id="adminOrders"></div>
+      <div class="admin-tabs" role="tablist">
+        <button type="button" class="active" data-admin-tab="orders">Замовлення</button>
+        <button type="button" data-admin-tab="analytics" data-sysadmin-only>Аналітика</button>
+        <button type="button" data-admin-tab="users" data-sysadmin-only>Користувачі та ролі</button>
+      </div>
+      <div id="adminOrders" data-admin-panel="orders"></div>
+      <div id="adminAnalytics" data-admin-panel="analytics" hidden></div>
+      <div id="adminUsers" data-admin-panel="users" hidden></div>
     </section>
   </main>
   <footer class="site-footer">
