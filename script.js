@@ -1,3 +1,4 @@
+const NOVA_POSHTA_API_KEY = "8c2559e6a23f3ee363b1dd4fa9c98c95defcd7d0";
 // Вставте URL і anon/public key проєкту Supabase:
 const SUPABASE_URL = "https://gcqvtbngolqsmclrscyw.supabase.co";
 const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
@@ -1937,6 +1938,189 @@ async function initCheckoutPage() {
   let createdOrderDetails = null;
   const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
+  const cityInput = getField("city");
+  const warehouseInput = getField("branch");
+  const citySuggestions = document.getElementById("citySuggestions");
+  const warehouseSuggestions = document.getElementById("warehouseSuggestions");
+  const checkoutError = document.getElementById("checkoutError");
+  let selectedCityRef = "";
+  let selectedWarehouseRef = "";
+  let warehouseOptions = [];
+  let citySearchSequence = 0;
+  let citySearchTimer = null;
+  let warehouseLoadSequence = 0;
+
+  function showCheckoutError(message) {
+    checkoutError.textContent = message;
+    checkoutError.className = "form-message error";
+    checkoutError.hidden = false;
+  }
+
+  function clearCheckoutError() {
+    checkoutError.hidden = true;
+  }
+
+  async function callNovaPoshta(modelName, calledMethod, methodProperties) {
+    const response = await fetch("https://api.novaposhta.ua/v2.0/json/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        apiKey: NOVA_POSHTA_API_KEY,
+        modelName,
+        calledMethod,
+        methodProperties
+      })
+    });
+    if (!response.ok) throw new Error(`Nova Poshta API: HTTP ${response.status}`);
+    const result = await response.json();
+    if (!result.success) {
+      throw new Error(result.errors?.join(", ") || "Nova Poshta API повернула помилку");
+    }
+    return result.data || [];
+  }
+
+  function renderSuggestions(container, items, onSelect) {
+    container.replaceChildren();
+    items.forEach((item) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "nova-suggestion";
+      button.textContent = item.label;
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => onSelect(item));
+      container.append(button);
+    });
+    container.hidden = items.length === 0;
+  }
+
+  function resetWarehouseSelection() {
+    warehouseLoadSequence += 1;
+    selectedWarehouseRef = "";
+    warehouseOptions = [];
+    warehouseInput.value = "";
+    warehouseInput.disabled = false;
+    warehouseInput.placeholder = "Пошук за номером або вулицею";
+    warehouseSuggestions.hidden = true;
+    warehouseSuggestions.replaceChildren();
+  }
+
+  function resetCitySelection() {
+    selectedCityRef = "";
+    resetWarehouseSelection();
+  }
+
+  async function loadWarehouses(cityRef) {
+    resetWarehouseSelection();
+    const sequence = warehouseLoadSequence;
+    warehouseInput.disabled = true;
+    warehouseInput.placeholder = "Завантаження відділень...";
+    try {
+      const data = await callNovaPoshta("Address", "getWarehouses", { CityRef: cityRef });
+      if (sequence !== warehouseLoadSequence) return;
+      warehouseOptions = data.filter((warehouse) => warehouse?.Ref);
+      warehouseInput.disabled = false;
+      warehouseInput.placeholder = "Пошук за номером або вулицею";
+      if (!warehouseOptions.length) {
+        renderSuggestions(warehouseSuggestions, [{
+          label: "Для цього міста не знайдено відділень або поштоматів",
+          disabled: true
+        }], () => {});
+      }
+    } catch (error) {
+      if (sequence !== warehouseLoadSequence) return;
+      warehouseInput.disabled = false;
+      warehouseInput.placeholder = "Пошук за номером або вулицею";
+      console.error("Не вдалося завантажити відділення Нової Пошти:", error);
+      showCheckoutError("Не вдалося завантажити відділення Нової Пошти. Спробуйте пізніше.");
+    }
+  }
+
+  function filterWarehouses(query) {
+    const normalizedQuery = query.trim().toLocaleLowerCase("uk-UA");
+    const filtered = warehouseOptions
+      .filter((warehouse) => {
+        const searchable = [
+          warehouse.Number,
+          warehouse.Description,
+          warehouse.ShortAddress,
+          warehouse.Address
+        ].filter(Boolean).join(" ").toLocaleLowerCase("uk-UA");
+        return !normalizedQuery || searchable.includes(normalizedQuery);
+      })
+      .slice(0, 30)
+      .map((warehouse) => ({
+        label: warehouse.Description || warehouse.ShortAddress || `Відділення №${warehouse.Number}`,
+        warehouse
+      }));
+    renderSuggestions(warehouseSuggestions, filtered, ({ warehouse }) => {
+      selectedWarehouseRef = warehouse.Ref;
+      warehouseInput.value = warehouse.Description || warehouse.ShortAddress || `Відділення №${warehouse.Number}`;
+      warehouseSuggestions.hidden = true;
+      clearCheckoutError();
+    });
+  }
+
+  cityInput.addEventListener("input", () => {
+    resetCitySelection();
+    clearCheckoutError();
+    citySuggestions.hidden = true;
+    const query = cityInput.value.trim();
+    clearTimeout(citySearchTimer);
+    const sequence = ++citySearchSequence;
+    if (query.length < 2) {
+      citySuggestions.replaceChildren();
+      return;
+    }
+    citySearchTimer = setTimeout(async () => {
+      try {
+        const data = await callNovaPoshta("Address", "searchSettlements", {
+          CityName: query,
+          Limit: "15"
+        });
+        if (sequence !== citySearchSequence) return;
+        const settlements = data[0]?.Addresses || [];
+        renderSuggestions(citySuggestions, settlements.map((settlement) => ({
+          label: settlement.Present,
+          settlement
+        })), ({ settlement }) => {
+          selectedCityRef = settlement.DeliveryCity;
+          cityInput.value = settlement.Present;
+          citySuggestions.hidden = true;
+          clearCheckoutError();
+          if (selectedCityRef) loadWarehouses(selectedCityRef);
+        });
+      } catch (error) {
+        if (sequence !== citySearchSequence) return;
+        console.error("Не вдалося знайти місто Нової Пошти:", error);
+        citySuggestions.replaceChildren();
+        citySuggestions.hidden = true;
+        showCheckoutError("Не вдалося завантажити список міст Нової Пошти. Спробуйте пізніше.");
+      }
+    }, 350);
+  });
+
+  cityInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") citySuggestions.hidden = true;
+  });
+
+  warehouseInput.addEventListener("focus", () => {
+    if (selectedCityRef) filterWarehouses(warehouseInput.value);
+  });
+  warehouseInput.addEventListener("input", () => {
+    selectedWarehouseRef = "";
+    clearCheckoutError();
+    if (selectedCityRef) filterWarehouses(warehouseInput.value);
+  });
+  warehouseInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") warehouseSuggestions.hidden = true;
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".nova-address-field")) {
+      citySuggestions.hidden = true;
+      warehouseSuggestions.hidden = true;
+    }
+  });
 
   authGateButton?.addEventListener("click", () => {
     redirectToRegistration({
@@ -2074,12 +2258,12 @@ async function initCheckoutPage() {
     if (getField("deliveryMethod").value === "nova-posta") {
       const city = getField("city").value.trim();
       const branch = getField("branch").value.trim();
-      const isValidCity = /^[А-ЯІЇЄҐа-яіїєґ'’\-\s]{2,40}$/.test(city);
-      const isValidBranch = /(?:\d|відділення|поштомат)/i.test(branch);
-      if (!isValidCity || !isValidBranch) {
-        checkoutError.textContent = "Введіть коректну назву міста або села України та номер відділення Нової Пошти";
-        checkoutError.className = "form-message error";
-        checkoutError.hidden = false;
+      if (!selectedCityRef || !city) {
+        showCheckoutError("Оберіть реальне місто або село зі списку Нової Пошти");
+        return;
+      }
+      if (!selectedWarehouseRef || !branch) {
+        showCheckoutError("Оберіть існуюче відділення або поштомат Нової Пошти зі списку");
         return;
       }
     }
@@ -2109,7 +2293,12 @@ async function initCheckoutPage() {
       delivery_method: getField("deliveryMethod").value,
       delivery_details: getField("deliveryMethod").value === "self-pickup"
         ? { location: "Самовивіз (м. Харків)" }
-        : { city: getField("city").value.trim(), branch: getField("branch").value.trim() },
+        : {
+            city: getField("city").value.trim(),
+            branch: getField("branch").value.trim(),
+            city_ref: selectedCityRef,
+            branch_ref: selectedWarehouseRef
+          },
       comment: getField("comment").value.trim(),
       payment_method: "Оплата на рахунок ФОП (IBAN)",
       status: "new"
