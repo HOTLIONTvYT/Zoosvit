@@ -1962,7 +1962,7 @@ async function initCheckoutPage() {
   async function callNovaPoshta(modelName, calledMethod, methodProperties) {
     const client = await getSupabaseClient();
     if (!client) throw new Error("Supabase не налаштовано");
-    const { data, error } = await client.functions.invoke("nova-poshta", {
+    const { data, error } = await client.functions.invoke("clever-processor", {
       body: {
         modelName,
         calledMethod,
