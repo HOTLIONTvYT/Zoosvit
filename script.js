@@ -606,8 +606,11 @@ if (productDetail) {
   const relatedProducts = document.getElementById("relatedProducts");
   const relatedProductsGrid = document.getElementById("relatedProductsGrid");
   const productReviewsAverage = document.getElementById("productReviewsAverage");
+  const productReviewsCount = document.getElementById("productReviewsCount");
+  const productReviewDistribution = document.getElementById("productReviewDistribution");
   const productReviewsList = document.getElementById("productReviewsList");
   const productReviewForm = document.getElementById("productReviewForm");
+  const productReviewLock = document.getElementById("productReviewLock");
   const productReviewStars = document.getElementById("productReviewStars");
   const productReviewMessage = document.getElementById("productReviewMessage");
 
@@ -638,21 +641,43 @@ if (productDetail) {
     if (!product) return;
     productReviewsList.innerHTML = '<p class="empty-admin">Завантаження відгуків...</p>';
     let reviews = [];
-    if (client) {
-      const { data, error } = await client
-        .from("product_reviews")
-        .select("*")
-        .eq("product_id", String(product.id))
-        .eq("is_approved", true)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      reviews = data || [];
+    if (!client) {
+      productReviewsList.innerHTML = '<p class="product-reviews-empty">Поки немає схвалених відгуків.</p>';
+      productReviewForm.hidden = true;
+      productReviewLock.hidden = false;
+      return;
     }
+    const { data, error } = await client
+      .from("product_reviews")
+      .select("*")
+      .eq("product_id", String(product.id))
+      .eq("is_approved", true)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    reviews = data || [];
     productReviewsList.replaceChildren();
     const average = reviews.length
       ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length
       : 0;
     productReviewsAverage.textContent = `⭐ ${average.toFixed(1)}`;
+    productReviewsCount.textContent = `${reviews.length} ${reviews.length === 1 ? "відгук" : "відгуків"}`;
+    productReviewDistribution.replaceChildren();
+    [5, 4, 3, 2, 1].forEach((rating) => {
+      const count = reviews.filter((review) => Number(review.rating) === rating).length;
+      const row = document.createElement("div");
+      row.className = "product-review-distribution-row";
+      const label = document.createElement("span");
+      label.textContent = `${rating} ★`;
+      const track = document.createElement("div");
+      track.className = "product-review-distribution-track";
+      const fill = document.createElement("span");
+      fill.style.width = `${reviews.length ? (count / reviews.length) * 100 : 0}%`;
+      track.append(fill);
+      const value = document.createElement("small");
+      value.textContent = String(count);
+      row.append(label, track, value);
+      productReviewDistribution.append(row);
+    });
     if (!reviews.length) {
       const empty = document.createElement("p");
       empty.className = "product-reviews-empty";
@@ -662,6 +687,10 @@ if (productDetail) {
       reviews.forEach((review) => {
         const card = document.createElement("article");
         card.className = "product-review-card";
+        const avatar = document.createElement("span");
+        avatar.className = "product-review-avatar";
+        const nameParts = String(review.customer_name || "Покупець").trim().split(/\s+/);
+        avatar.textContent = nameParts.slice(0, 2).map((part) => part[0]).join("").toUpperCase();
         const heading = document.createElement("div");
         heading.className = "product-review-card-heading";
         const name = document.createElement("strong");
@@ -671,9 +700,26 @@ if (productDetail) {
         heading.append(name, rating);
         const text = document.createElement("p");
         text.textContent = review.review_text || "";
-        card.append(heading, text);
+        const badge = document.createElement("span");
+        badge.className = "product-review-verified";
+        badge.textContent = "✓ Підтверджена покупка";
+        card.append(avatar, heading, text, badge);
         productReviewsList.append(card);
       });
+    }
+
+    const { data: canReview, error: canReviewError } = await client.rpc("can_review_product", {
+      p_product_id: String(product.id)
+    });
+    if (canReviewError) throw canReviewError;
+    const reviewAllowed = canReview === true;
+    productReviewForm.hidden = !reviewAllowed;
+    productReviewLock.hidden = reviewAllowed;
+    if (!reviewAllowed) return;
+
+    const nameInput = productReviewForm.elements.namedItem("customerName");
+    if (nameInput && !nameInput.value) {
+      nameInput.value = authState?.profile.full_name || "";
     }
 
     let selectedRating = 0;
@@ -966,17 +1012,6 @@ function redirectToRegistration(intent) {
   window.location.href = "account.html?tab=register";
 }
 
-async function requireAuthForPurchase(intent) {
-  try {
-    await refreshAuthState();
-  } catch (error) {
-    console.error("Не вдалося перевірити авторизацію:", error);
-  }
-  if (authState?.user) return true;
-  redirectToRegistration(intent);
-  return false;
-}
-
 function performAddToCart(product) {
   const cart = getStoredCart();
   const item = cart.find((entry) => entry.id === product.id);
@@ -986,13 +1021,8 @@ function performAddToCart(product) {
   showToast(`${product.title} додано до кошика`);
 }
 
-async function addToCart(product) {
-  const canPurchase = await requireAuthForPurchase({
-    type: "add",
-    productId: product.id,
-    returnUrl: `${window.location.pathname}${window.location.search}`
-  });
-  if (canPurchase) performAddToCart(product);
+function addToCart(product) {
+  performAddToCart(product);
 }
 
 function completePurchaseIntent() {
@@ -1885,15 +1915,17 @@ function initAccountPage() {
 async function initCheckoutPage() {
   const checkoutPage = document.getElementById("checkoutPage");
   if (!checkoutPage) return;
-  const canPurchase = await requireAuthForPurchase({
-    type: "checkout",
-    returnUrl: "checkout.html"
-  });
-  if (!canPurchase) return;
+  try {
+    await refreshAuthState();
+  } catch (error) {
+    console.error("Не вдалося перевірити авторизацію для кошика:", error);
+  }
   await loadProductOverrides();
   const itemsContainer = document.getElementById("checkoutItems");
   const empty = document.getElementById("checkoutEmpty");
   const form = document.getElementById("checkoutForm");
+  const authGate = document.getElementById("checkoutAuthGate");
+  const authGateButton = document.getElementById("checkoutAuthGateButton");
   const totalElement = document.getElementById("checkoutTotal");
   const deliveryDetails = document.getElementById("deliveryDetails");
   const pickupDetails = document.getElementById("selfPickupDetails");
@@ -1902,6 +1934,13 @@ async function initCheckoutPage() {
   let createdOrderDetails = null;
   const developerTestToggle = developerTestMode?.querySelector('[name="developerTestMode"]');
   const getField = (name) => form.elements.namedItem(name);
+
+  authGateButton?.addEventListener("click", () => {
+    redirectToRegistration({
+      type: "checkout",
+      returnUrl: "checkout.html"
+    });
+  });
 
   function updateDeveloperTestModeVisibility() {
     if (!developerTestMode) return;
@@ -1917,7 +1956,9 @@ async function initCheckoutPage() {
       product: products.find((product) => product.id === entry.id)
     })).filter((entry) => entry.product);
     empty.hidden = items.length > 0;
-    form.hidden = items.length === 0;
+    const hasItems = items.length > 0;
+    form.hidden = !hasItems || !authState?.user;
+    authGate.hidden = !hasItems || Boolean(authState?.user);
     itemsContainer.replaceChildren();
     items.forEach(({ product, quantity }) => {
       const row = document.createElement("article");
@@ -2014,6 +2055,11 @@ async function initCheckoutPage() {
   getField("deliveryMethod").forEach((radio) => radio.addEventListener("change", updateDelivery));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (!authState?.user) {
+      form.hidden = true;
+      authGate.hidden = false;
+      return;
+    }
     const phone = getField("phone").value;
     const checkoutError = document.getElementById("checkoutError");
     if (!isValidUaPhone(phone)) {
@@ -2752,15 +2798,11 @@ function initZooSvitShop() {
   initCheckoutPage();
   initAdminPage();
   initBackToTop();
-  document.addEventListener("click", async (event) => {
+  document.addEventListener("click", (event) => {
     const checkoutLink = event.target.closest('a[href="checkout.html"]');
     if (!checkoutLink || window.location.pathname.endsWith("checkout.html")) return;
     event.preventDefault();
-    const canPurchase = await requireAuthForPurchase({
-      type: "checkout",
-      returnUrl: "checkout.html"
-    });
-    if (canPurchase) window.location.href = "checkout.html";
+    window.location.href = "checkout.html";
   });
   getSupabaseClient().then((client) => {
     if (client) refreshAuthState().catch(() => {});

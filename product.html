@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#173f35">
   <title>Товар — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=105">
+  <link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -79,27 +79,42 @@
           <span class="eyebrow">Ваш досвід</span>
           <h2 id="productReviewsTitle">Відгуки покупців</h2>
         </div>
-        <strong class="product-reviews-average" id="productReviewsAverage">⭐ 0.0</strong>
       </div>
       <div class="product-reviews-content">
-        <div class="product-reviews-list" id="productReviewsList"></div>
-        <form class="product-review-form" id="productReviewForm">
-          <h3>Залишити відгук</h3>
-          <fieldset class="product-review-rating">
-            <legend>Оцінка</legend>
-            <div id="productReviewStars" aria-label="Оцінка від 1 до 5">
-              <button type="button" data-rating="1" aria-label="1 зірочка">★</button>
-              <button type="button" data-rating="2" aria-label="2 зірочки">★</button>
-              <button type="button" data-rating="3" aria-label="3 зірочки">★</button>
-              <button type="button" data-rating="4" aria-label="4 зірочки">★</button>
-              <button type="button" data-rating="5" aria-label="5 зірочок">★</button>
+        <div class="product-reviews-main">
+          <article class="product-review-summary">
+            <div>
+              <span>Середній рейтинг</span>
+              <strong class="product-reviews-average" id="productReviewsAverage">⭐ 0.0</strong>
+              <small id="productReviewsCount">0 відгуків</small>
             </div>
-          </fieldset>
-          <label>Ваше ім'я<input type="text" name="customerName" maxlength="80" required></label>
-          <label>Текст відгуку<textarea name="reviewText" rows="4" maxlength="1000" required></textarea></label>
-          <button class="button button-green" type="submit">Надіслати відгук</button>
-          <p class="form-message" id="productReviewMessage" aria-live="polite"></p>
-        </form>
+            <div class="product-review-distribution" id="productReviewDistribution"></div>
+          </article>
+          <div class="product-reviews-list" id="productReviewsList"></div>
+        </div>
+        <div class="product-review-side">
+          <form class="product-review-form" id="productReviewForm" hidden>
+            <h3>Залишити відгук</h3>
+            <fieldset class="product-review-rating">
+              <legend>Оцінка</legend>
+              <div id="productReviewStars" aria-label="Оцінка від 1 до 5">
+                <button type="button" data-rating="1" aria-label="1 зірочка">★</button>
+                <button type="button" data-rating="2" aria-label="2 зірочки">★</button>
+                <button type="button" data-rating="3" aria-label="3 зірочки">★</button>
+                <button type="button" data-rating="4" aria-label="4 зірочки">★</button>
+                <button type="button" data-rating="5" aria-label="5 зірочок">★</button>
+              </div>
+            </fieldset>
+            <label>Ваше ім'я<input type="text" name="customerName" maxlength="80" required></label>
+            <label>Текст відгуку<textarea name="reviewText" rows="4" maxlength="1000" required></textarea></label>
+            <button class="button button-green" type="submit">Надіслати відгук</button>
+            <p class="form-message" id="productReviewMessage" aria-live="polite"></p>
+          </form>
+          <div class="product-review-lock" id="productReviewLock" hidden>
+            <span aria-hidden="true">🔒</span>
+            <p>Залишити відгук можуть лише покупці, які придбали цей товар.</p>
+          </div>
+        </div>
       </div>
     </section>
     <section class="container related-products" id="relatedProducts" aria-labelledby="relatedProductsTitle" hidden>
@@ -128,6 +143,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=105"></script>
+  <script src="script.js?v=106"></script>
 </body>
 </html>

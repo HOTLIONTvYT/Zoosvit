@@ -5,7 +5,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐾</text></svg>">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Оформлення — ZooSvit</title>
-  <link rel="stylesheet" href="style.css?v=105">
+  <link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
   <div class="announcement">Магазин товарів для домашніх улюбленців</div>
@@ -50,7 +50,13 @@
         <div class="checkout-empty" id="checkoutEmpty" hidden>Кошик порожній. <a href="index.html">Перейти до каталогу</a></div>
         <div class="checkout-total"><span>Сума до сплати</span><strong id="checkoutTotal">0 грн</strong></div>
       </div>
-      <form class="checkout-card checkout-form" id="checkoutForm" novalidate>
+      <div class="checkout-card checkout-auth-gate" id="checkoutAuthGate" hidden>
+        <span class="success-icon" aria-hidden="true">🔒</span>
+        <h2>Оформлення замовлення</h2>
+        <p>Для підтвердження замовлення потрібно увійти або зареєструватися.</p>
+        <button class="button button-green" id="checkoutAuthGateButton" type="button">Увійти або зареєструватися для оформлення замовлення</button>
+      </div>
+      <form class="checkout-card checkout-form" id="checkoutForm" novalidate hidden>
         <h2>Дані отримувача</h2>
         <div class="form-grid">
           <label>Ім’я<input name="customerName" autocomplete="name" required></label>
@@ -132,6 +138,6 @@
     <div class="container footer-bottom"><span>© 2026 ZooSvit</span></div>
   </footer>
   <script src="products.js?v=83"></script>
-  <script src="script.js?v=105"></script>
+  <script src="script.js?v=106"></script>
 </body>
 </html>
