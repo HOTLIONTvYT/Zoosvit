@@ -750,11 +750,14 @@ function isDirectorEmail(email) {
 }
 
 async function cancelOrderInSupabase(orderId) {
-  const { data, error } = await supabaseClient.rpc("cancel_order_by_id", {
-    p_order_id: orderId
-  });
+  const { data, error } = await supabaseClient
+    .from("orders")
+    .update({ status: "cancelled" })
+    .eq("id", orderId)
+    .select("id")
+    .maybeSingle();
   if (error) throw error;
-  return data === true;
+  return Boolean(data);
 }
 
 async function sendTelegramBotMessage(client, text) {
@@ -1636,7 +1639,7 @@ function initAccountPage() {
               } catch (notificationError) {
                 console.error("Не вдалося відправити повідомлення про скасування в Telegram:", notificationError);
               }
-              order.status = "Скасовано";
+              order.status = "cancelled";
               status.className = "order-status order-status-cancelled";
               status.textContent = "Скасовано";
               cancelButton.remove();
@@ -2211,30 +2214,10 @@ async function initAdminPage() {
         card.innerHTML = `
           <div><strong>${profile.full_name || profile.email || "Користувач"}</strong><span>${profile.email || ""} · ${profile.phone || ""}</span></div>
           ${isDirector
-            ? '<div><span>Роль</span><strong class="director-role-badge">💼 Директор</strong></div>'
+            ? '<div><strong class="director-role-badge">💼 Директор</strong></div>'
             : isCreator
-              ? '<div><span>Роль</span><strong class="creator-role-badge">👑 Творець / Головний сисадмін</strong></div>'
-            : `<label>Роль
-                <select data-role>
-                  <option value="user">Покупець</option>
-                  <option value="manager">Менеджер</option>
-                  <option value="banned">Заблокований</option>
-                </select>
-              </label>`}`;
-        if (!isCreator && !isDirector) {
-          const select = card.querySelector("[data-role]");
-          select.value = ["user", "manager", "banned"].includes(profile.role) ? profile.role : "user";
-          select.addEventListener("change", async () => {
-            try {
-              const { error } = await client.from("profiles").update({ role: select.value }).eq("id", profile.id);
-              if (error) throw error;
-              profile.role = select.value;
-            } catch (updateError) {
-              showError(errorBox, updateError);
-              errorBox.hidden = false;
-            }
-          });
-        }
+              ? '<div><strong class="creator-role-badge">👑 Творець / Головний сисадмін</strong></div>'
+              : ""}`;
         users.append(card);
       });
       if (!data?.length) users.innerHTML = '<p class="empty-admin">Користувачів немає.</p>';
@@ -2502,12 +2485,12 @@ async function initAdminPage() {
             <option value="processing">В обробці</option>
             <option value="shipped">Відправлено</option>
             <option value="completed">Виконано</option>
-            <option value="Скасовано">Скасовано</option>
+            <option value="cancelled">Скасовано</option>
           </select>
           <span class="admin-status-badge admin-status-${statusKey}" data-status-badge>${orderStatusName(order.status)}</span>
         </label>`;
       const select = card.querySelector("[data-status]");
-      select.value = statusKey === "cancelled" ? "Скасовано" : order.status || "new";
+      select.value = statusKey === "cancelled" ? "cancelled" : order.status || "new";
       select.addEventListener("change", () => updateStatus(order.id, select.value));
       list.append(card);
     });
