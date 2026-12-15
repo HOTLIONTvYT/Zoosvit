@@ -1,4 +1,3 @@
-const NOVA_POSHTA_API_KEY = "8c2559e6a23f3ee363b1dd4fa9c98c95defcd7d0";
 // Вставте URL і anon/public key проєкту Supabase:
 const SUPABASE_URL = "https://gcqvtbngolqsmclrscyw.supabase.co";
 const SUPABASE_KEY = "sb_publishable_advejBktcwl7Pf4Oie_L3w_LZ8XazeT";
@@ -1961,19 +1960,18 @@ async function initCheckoutPage() {
   }
 
   async function callNovaPoshta(modelName, calledMethod, methodProperties) {
-    const response = await fetch("https://api.novaposhta.ua/v2.0/json/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        apiKey: NOVA_POSHTA_API_KEY,
+    const client = await getSupabaseClient();
+    if (!client) throw new Error("Supabase не налаштовано");
+    const { data, error } = await client.functions.invoke("nova-poshta", {
+      body: {
         modelName,
         calledMethod,
         methodProperties
-      })
+      }
     });
-    if (!response.ok) throw new Error(`Nova Poshta API: HTTP ${response.status}`);
-    const result = await response.json();
-    if (!result.success) {
+    if (error) throw error;
+    const result = data;
+    if (!result?.success) {
       throw new Error(result.errors?.join(", ") || "Nova Poshta API повернула помилку");
     }
     return result.data || [];
