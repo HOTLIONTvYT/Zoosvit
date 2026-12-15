@@ -1960,18 +1960,21 @@ async function initCheckoutPage() {
   }
 
   async function callNovaPoshta(modelName, calledMethod, methodProperties) {
-    const client = await getSupabaseClient();
-    if (!client) throw new Error("Supabase не налаштовано");
-    const { data, error } = await client.rpc("nova_poshta_proxy", {
-      p_model: modelName,
-      p_method: calledMethod,
-      p_props: methodProperties
+    const response = await fetch("https://novaposhta.ua", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        apiKey: "8c2559e6a23f3ee363b1dd4fa9c98c95defcd7d0",
+        modelName,
+        calledMethod,
+        methodProperties
+      })
     });
-    if (error) throw error;
-    if (!data?.success) {
-      throw new Error(data?.errors?.join(", ") || "Nova Poshta API повернула помилку");
+    const result = await response.json();
+    if (!result?.success) {
+      throw new Error(result?.errors?.join(", ") || "Помилка Нової Пошти");
     }
-    return data.data || [];
+    return result.data || [];
   }
 
   function renderSuggestions(container, items, onSelect) {
@@ -2070,7 +2073,8 @@ async function initCheckoutPage() {
       try {
         const data = await callNovaPoshta("Address", "searchSettlements", {
           CityName: query,
-          Limit: "15"
+          Limit: "15",
+          Page: "1"
         });
         if (sequence !== citySearchSequence) return;
         const settlements = data[0]?.Addresses || [];
