@@ -114,7 +114,8 @@ button {
 }
 .catalog-dropdown a:hover { background: #edf7ee; color: #246728; }
 
-.header-search {
+.header-search,
+.header-search-form {
   position: relative;
   height: 48px;
   display: flex;
@@ -122,7 +123,7 @@ button {
   overflow: hidden;
   border: 2px solid #2f7d32;
   border-radius: 12px;
-  background: #2e7d32;
+  background: #ffffff;
 }
 .header-search input { flex: 1; }
 .header-search button { flex: none; }
@@ -187,10 +188,11 @@ button {
   padding: 0 12px;
   border: 0;
   outline: 0;
-  background: transparent;
+  background: #ffffff;
   color: var(--ink);
   font-size: 15px;
 }
+#headerSearchInput { background: #ffffff; }
 .header-search button[type="submit"] {
   height: calc(100% + 2px);
   margin: -1px -1px -1px 0;
