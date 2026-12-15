@@ -1461,6 +1461,7 @@ function initAccountPage() {
   if (!accountPage) return;
   const authPanel = document.getElementById("authPanel");
   const accountPanel = document.getElementById("accountPanel");
+  const accountPageTitle = document.getElementById("accountPageTitle");
   const warning = document.getElementById("accountConfigWarning");
   const ownerPanel = document.getElementById("ownerPanel");
   const ownerMessage = document.getElementById("ownerMessage");
@@ -1852,6 +1853,7 @@ function initAccountPage() {
     if (!authState) {
       authPanel.hidden = false;
       accountPanel.hidden = true;
+      accountPageTitle.textContent = "Увійти або створити акаунт";
       if (roleBadge) {
         roleBadge.hidden = true;
         roleBadge.textContent = "";
@@ -1861,6 +1863,7 @@ function initAccountPage() {
     }
     authPanel.hidden = true;
     accountPanel.hidden = false;
+    accountPageTitle.textContent = "Особистий кабінет";
     document.getElementById("accountName").textContent = authState.profile.full_name || "Користувач";
     document.getElementById("accountEmail").textContent = authState.user.email || "";
     document.getElementById("accountPhone").textContent = authState.profile.phone || "";
@@ -2213,7 +2216,6 @@ async function initAdminPage() {
   const analytics = document.getElementById("adminAnalytics");
   const users = document.getElementById("adminUsers");
   const changedProducts = document.getElementById("adminChangedProducts");
-  const promocodes = document.getElementById("adminPromocodes");
   const reviews = document.getElementById("adminReviews");
   const downloadCsvButton = document.getElementById("downloadOrdersCsv");
   const errorBox = document.getElementById("adminError");
@@ -2455,141 +2457,6 @@ async function initAdminPage() {
     }
   }
 
-  async function renderPromocodes() {
-    if (role !== "sysadmin" || !client || !promocodes) return;
-    promocodes.innerHTML = '<p class="empty-admin">Завантаження промокодів...</p>';
-    try {
-      const { data, error } = await client
-        .from("promocodes")
-        .select("*")
-        .order("code");
-      if (error) throw error;
-      promocodes.replaceChildren();
-      const heading = document.createElement("h2");
-      heading.className = "admin-section-title";
-      heading.textContent = "Промокоди";
-      const form = document.createElement("form");
-      form.className = "promocode-form";
-      const codeLabel = document.createElement("label");
-      codeLabel.textContent = "Код";
-      const codeInput = document.createElement("input");
-      codeInput.name = "code";
-      codeInput.type = "text";
-      codeInput.required = true;
-      codeInput.maxLength = 30;
-      codeInput.autocomplete = "off";
-      codeLabel.append(codeInput);
-      const discountLabel = document.createElement("label");
-      discountLabel.textContent = "Відсоток знижки";
-      const discountInput = document.createElement("input");
-      discountInput.name = "discount";
-      discountInput.type = "number";
-      discountInput.min = "1";
-      discountInput.max = "100";
-      discountInput.step = "1";
-      discountInput.required = true;
-      discountLabel.append(discountInput);
-      const submit = document.createElement("button");
-      submit.type = "submit";
-      submit.className = "button button-green";
-      submit.textContent = "Створити промокод";
-      const message = document.createElement("p");
-      message.className = "form-message";
-      message.setAttribute("aria-live", "polite");
-      form.append(codeLabel, discountLabel, submit, message);
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const code = codeInput.value.trim().toUpperCase();
-        const discount = Number(discountInput.value);
-        if (!code || !Number.isInteger(discount) || discount < 1 || discount > 100) {
-          message.textContent = "Введіть код і цілочисельну знижку від 1 до 100%";
-          message.className = "form-message error";
-          return;
-        }
-
-        submit.disabled = true;
-        try {
-          const { error: insertError } = await client.from("promocodes").insert([{
-            code,
-            discount_percent: discount,
-            is_active: true
-          }]);
-          if (insertError) throw insertError;
-          message.textContent = "Промокод створено";
-          message.className = "form-message success";
-          form.reset();
-          await renderPromocodes();
-        } catch (insertError) {
-          submit.disabled = false;
-          showError(message, insertError);
-        }
-      });
-      promocodes.append(heading, form);
-      const listElement = document.createElement("div");
-      listElement.className = "promocode-list";
-      if (!data?.length) {
-        const empty = document.createElement("p");
-        empty.className = "empty-admin";
-        empty.textContent = "Промокодів немає.";
-        listElement.append(empty);
-      }
-      (data || []).forEach((promo) => {
-        const card = document.createElement("article");
-        card.className = "promocode-card";
-        const info = document.createElement("div");
-        const code = document.createElement("strong");
-        code.textContent = promo.code;
-        const discount = document.createElement("span");
-        discount.textContent = `Знижка: ${promo.discount_percent}%`;
-        info.append(code, discount);
-        const toggleLabel = document.createElement("label");
-        toggleLabel.className = "promocode-toggle";
-        const toggle = document.createElement("input");
-        toggle.type = "checkbox";
-        toggle.checked = promo.is_active !== false;
-        toggle.addEventListener("change", async () => {
-          try {
-            const { error: updateError } = await client
-              .from("promocodes")
-              .update({ is_active: toggle.checked })
-              .eq("id", promo.id);
-            if (updateError) throw updateError;
-            promo.is_active = toggle.checked;
-          } catch (updateError) {
-            toggle.checked = !toggle.checked;
-            showError(errorBox, updateError);
-            errorBox.hidden = false;
-          }
-        });
-        toggleLabel.append(toggle, " Активний");
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.className = "button button-outline";
-        deleteButton.textContent = "Видалити";
-        deleteButton.addEventListener("click", async () => {
-          deleteButton.disabled = true;
-          try {
-            const { error: deleteError } = await client
-              .from("promocodes")
-              .delete()
-              .eq("id", promo.id);
-            if (deleteError) throw deleteError;
-            await renderPromocodes();
-          } catch (deleteError) {
-            deleteButton.disabled = false;
-            showError(errorBox, deleteError);
-            errorBox.hidden = false;
-          }
-        });
-        card.append(info, toggleLabel, deleteButton);
-        listElement.append(card);
-      });
-      promocodes.append(listElement);
-    } catch (fetchError) {
-      showError(errorBox, fetchError);
-      errorBox.hidden = false;
-    }
-  }
 
   async function renderReviews() {
     if (role !== "sysadmin" || !client || !reviews) return;
@@ -2736,7 +2603,6 @@ async function initAdminPage() {
     renderAnalytics();
     renderUsers();
     renderChangedProducts();
-    renderPromocodes();
     renderReviews();
   }
 }
