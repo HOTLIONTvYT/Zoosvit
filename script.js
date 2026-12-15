@@ -1962,19 +1962,16 @@ async function initCheckoutPage() {
   async function callNovaPoshta(modelName, calledMethod, methodProperties) {
     const client = await getSupabaseClient();
     if (!client) throw new Error("Supabase не налаштовано");
-    const { data, error } = await client.functions.invoke("clever-processor", {
-      body: {
-        modelName,
-        calledMethod,
-        methodProperties
-      }
+    const { data, error } = await client.rpc("nova_poshta_proxy", {
+      p_model: modelName,
+      p_method: calledMethod,
+      p_props: methodProperties
     });
     if (error) throw error;
-    const result = data;
-    if (!result?.success) {
-      throw new Error(result.errors?.join(", ") || "Nova Poshta API повернула помилку");
+    if (!data?.success) {
+      throw new Error(data?.errors?.join(", ") || "Nova Poshta API повернула помилку");
     }
-    return result.data || [];
+    return data.data || [];
   }
 
   function renderSuggestions(container, items, onSelect) {
