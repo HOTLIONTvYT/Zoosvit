@@ -589,7 +589,7 @@ if (productGrid) {
 const productDetail = document.getElementById("productDetail");
 
 if (productDetail) {
-  loadProductOverrides().then(() => {
+  loadProductOverrides().then(async () => {
   const productId = new URLSearchParams(window.location.search).get("id");
   const product = products.find((item) => String(item.id) === String(productId));
   const productTitle = document.getElementById("productTitle");
@@ -825,11 +825,11 @@ if (productDetail) {
     document.title = `${product.title} — ZooSvit`;
     renderRelatedProducts();
   }
-  return refreshAuthState();
-  }).then(async () => {
+  return refreshAuthState().then(async () => {
     renderRelatedProducts();
     const client = await getSupabaseClient();
     await renderProductReviews(client);
+  });
   }).catch((error) => {
     console.error("Не вдалося завантажити сторінку товару:", error);
   });
