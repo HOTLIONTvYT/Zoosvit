@@ -605,6 +605,11 @@ if (productDetail) {
   const characteristicsList = document.getElementById("characteristicsList");
   const relatedProducts = document.getElementById("relatedProducts");
   const relatedProductsGrid = document.getElementById("relatedProductsGrid");
+  const productReviewsAverage = document.getElementById("productReviewsAverage");
+  const productReviewsList = document.getElementById("productReviewsList");
+  const productReviewForm = document.getElementById("productReviewForm");
+  const productReviewStars = document.getElementById("productReviewStars");
+  const productReviewMessage = document.getElementById("productReviewMessage");
 
   function getRelatedProducts(currentProduct) {
     const visibleProducts = products.filter((item) =>
@@ -627,6 +632,100 @@ if (productDetail) {
     relatedProducts.hidden = related.length === 0;
   }
   document.addEventListener("zoosvit-client-view-change", renderRelatedProducts);
+
+  async function renderProductReviews(client) {
+    if (!productReviewsList || !productReviewsAverage || !productReviewForm) return;
+    if (!product) return;
+    productReviewsList.innerHTML = '<p class="empty-admin">Завантаження відгуків...</p>';
+    let reviews = [];
+    if (client) {
+      const { data, error } = await client
+        .from("product_reviews")
+        .select("*")
+        .eq("product_id", String(product.id))
+        .eq("is_approved", true)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      reviews = data || [];
+    }
+    productReviewsList.replaceChildren();
+    const average = reviews.length
+      ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length
+      : 0;
+    productReviewsAverage.textContent = `⭐ ${average.toFixed(1)}`;
+    if (!reviews.length) {
+      const empty = document.createElement("p");
+      empty.className = "product-reviews-empty";
+      empty.textContent = "Поки немає схвалених відгуків.";
+      productReviewsList.append(empty);
+    } else {
+      reviews.forEach((review) => {
+        const card = document.createElement("article");
+        card.className = "product-review-card";
+        const heading = document.createElement("div");
+        heading.className = "product-review-card-heading";
+        const name = document.createElement("strong");
+        name.textContent = review.customer_name || "Покупець";
+        const rating = document.createElement("span");
+        rating.textContent = `⭐ ${Number(review.rating || 0)}`;
+        heading.append(name, rating);
+        const text = document.createElement("p");
+        text.textContent = review.review_text || "";
+        card.append(heading, text);
+        productReviewsList.append(card);
+      });
+    }
+
+    let selectedRating = 0;
+    const ratingButtons = Array.from(productReviewStars?.querySelectorAll("[data-rating]") || []);
+    const setRating = (rating) => {
+      selectedRating = rating;
+      ratingButtons.forEach((button) => {
+        const active = Number(button.dataset.rating) <= rating;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+    };
+    ratingButtons.forEach((button) => {
+      button.addEventListener("click", () => setRating(Number(button.dataset.rating)));
+    });
+    productReviewForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      productReviewMessage.textContent = "";
+      productReviewMessage.className = "form-message";
+      if (!selectedRating) {
+        productReviewMessage.textContent = "Оберіть оцінку від 1 до 5.";
+        productReviewMessage.className = "form-message error";
+        return;
+      }
+      if (!client) {
+        productReviewMessage.textContent = "Не вдалося надіслати відгук.";
+        productReviewMessage.className = "form-message error";
+        return;
+      }
+      const submitButton = productReviewForm.querySelector('[type="submit"]');
+      submitButton.disabled = true;
+      try {
+        const formData = new FormData(productReviewForm);
+        const { error } = await client.from("product_reviews").insert([{
+          product_id: String(product.id),
+          rating: selectedRating,
+          customer_name: String(formData.get("customerName") || "").trim(),
+          review_text: String(formData.get("reviewText") || "").trim(),
+          is_approved: false
+        }]);
+        if (error) throw error;
+        productReviewMessage.textContent = "Дякуємо! Ваш відгук надіслано і з'явиться на сайті після перевірки адміністратором.";
+        productReviewMessage.className = "form-message success";
+        productReviewForm.reset();
+        setRating(0);
+      } catch (reviewError) {
+        showError(productReviewMessage, reviewError);
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+  }
 
   if (!product) {
     window.location.replace("index.html");
@@ -727,8 +826,10 @@ if (productDetail) {
     renderRelatedProducts();
   }
   return refreshAuthState();
-  }).then(() => {
+  }).then(async () => {
     renderRelatedProducts();
+    const client = await getSupabaseClient();
+    await renderProductReviews(client);
   }).catch((error) => {
     console.error("Не вдалося завантажити сторінку товару:", error);
   });
@@ -2067,6 +2168,7 @@ async function initAdminPage() {
   const users = document.getElementById("adminUsers");
   const changedProducts = document.getElementById("adminChangedProducts");
   const promocodes = document.getElementById("adminPromocodes");
+  const reviews = document.getElementById("adminReviews");
   const downloadCsvButton = document.getElementById("downloadOrdersCsv");
   const errorBox = document.getElementById("adminError");
   const tabs = Array.from(document.querySelectorAll("[data-admin-tab]"));
@@ -2358,6 +2460,7 @@ async function initAdminPage() {
           message.className = "form-message error";
           return;
         }
+
         submit.disabled = true;
         try {
           const { error: insertError } = await client.from("promocodes").insert([{
@@ -2442,6 +2545,93 @@ async function initAdminPage() {
     }
   }
 
+  async function renderReviews() {
+    if (role !== "sysadmin" || !client || !reviews) return;
+    reviews.innerHTML = '<p class="empty-admin">Завантаження відгуків...</p>';
+    try {
+      const { data, error } = await client
+        .from("product_reviews")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      reviews.replaceChildren();
+      const heading = document.createElement("h2");
+      heading.className = "admin-section-title";
+      heading.textContent = "Відгуки";
+      reviews.append(heading);
+      const listElement = document.createElement("div");
+      listElement.className = "admin-review-list";
+      if (!data?.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-admin";
+        empty.textContent = "Відгуків немає.";
+        listElement.append(empty);
+      }
+      (data || []).forEach((review) => {
+        const card = document.createElement("article");
+        card.className = "admin-review-card";
+        const productRecord = products.find((item) => String(item.id) === String(review.product_id));
+        const info = document.createElement("div");
+        info.className = "admin-review-info";
+        const title = document.createElement("strong");
+        title.textContent = productRecord?.title || `Товар #${review.product_id}`;
+        const meta = document.createElement("span");
+        meta.textContent = `${review.customer_name || "Покупець"} · ⭐ ${Number(review.rating || 0)} · ${review.is_approved ? "Схвалено" : "Новий"}`;
+        const text = document.createElement("p");
+        text.textContent = review.review_text || "";
+        info.append(title, meta, text);
+        const actions = document.createElement("div");
+        actions.className = "admin-review-actions";
+        const approveButton = document.createElement("button");
+        approveButton.type = "button";
+        approveButton.className = "button button-green";
+        approveButton.textContent = review.is_approved ? "✅ Схвалено" : "✅ Схвалити";
+        approveButton.disabled = review.is_approved;
+        approveButton.addEventListener("click", async () => {
+          approveButton.disabled = true;
+          try {
+            const { error: updateError } = await client
+              .from("product_reviews")
+              .update({ is_approved: true })
+              .eq("id", review.id);
+            if (updateError) throw updateError;
+            await renderReviews();
+          } catch (updateError) {
+            approveButton.disabled = false;
+            showError(errorBox, updateError);
+            errorBox.hidden = false;
+          }
+        });
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "button button-outline";
+        deleteButton.textContent = "🗑️ Видалити";
+        deleteButton.addEventListener("click", async () => {
+          deleteButton.disabled = true;
+          try {
+            const { error: deleteError } = await client
+              .from("product_reviews")
+              .delete()
+              .eq("id", review.id);
+            if (deleteError) throw deleteError;
+            await renderReviews();
+          } catch (deleteError) {
+            deleteButton.disabled = false;
+            showError(errorBox, deleteError);
+            errorBox.hidden = false;
+          }
+        });
+        actions.append(approveButton, deleteButton);
+        card.append(info, actions);
+        listElement.append(card);
+      });
+      reviews.append(listElement);
+    } catch (fetchError) {
+      showError(errorBox, fetchError);
+      errorBox.hidden = false;
+    }
+  }
+
   async function updateStatus(id, status) {
     try {
       if (client) {
@@ -2501,6 +2691,7 @@ async function initAdminPage() {
     renderUsers();
     renderChangedProducts();
     renderPromocodes();
+    renderReviews();
   }
 }
 
